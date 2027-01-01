@@ -26,10 +26,35 @@ async function server(anfrage) {
   }
 }
 const keinZugriff = e => e.vomServer && e.message === 'Kein Zugriff.';
-const fehlertext = e => e.vomServer ? e.message : 'Keine Verbindung. Versuch es bitte noch einmal.';
+const fehlertext = e => t(e.vomServer ? e.message : 'Keine Verbindung. Versuch es bitte noch einmal.');
+
+/* ---- Sprache: Die deutschen Texte sind zugleich die Schlüssel in sprachen.js. ---- */
+let sprache = 'de';
+const t = (text, werte = {}) => ((sprache !== 'de' && UEBERSETZUNG[sprache][text]) || text)
+  .replace(/\{(\w+)\}/g, (_, name) => werte[name]);
+
+function setzeSprache(neu) {
+  /* Prüfung und Verwaltung laden keine Übersetzungen und bleiben deutsch. */
+  if (typeof UEBERSETZUNG === 'undefined') return;
+  sprache = UEBERSETZUNG[neu] ? neu : 'de';
+  if (document.documentElement.dataset.sprache === sprache) return;
+  document.documentElement.dataset.sprache = sprache;
+  document.documentElement.lang = sprache;
+  document.documentElement.dir = sprache === 'he' ? 'rtl' : 'ltr';
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t = el.dataset.t || el.textContent);
+  for (const el of document.querySelectorAll('[aria-label]')) {
+    el.dataset.label = el.dataset.label || el.getAttribute('aria-label');
+    el.setAttribute('aria-label', t(el.dataset.label));
+  }
+}
+
+/** Link zu einer Seite. Die Sprache steht mit darin, damit die Seite sofort richtig erscheint. */
+const seitenlink = (seite, schluessel, sprache) =>
+  new URL(seite, location.href.split(/[?#]/)[0]).href + (sprache && sprache !== 'de' ? '?' + sprache : '') + '#' + schluessel;
 
 /* ---- Aussehen des Events ---- */
 function gestalte(info) {
+  setzeSprache(info.sprache);
   document.body.dataset.thema = info.hintergrund;
   const [r, g, b] = [1, 3, 5].map(i => parseInt(info.akzent.slice(i, i + 2), 16) / 255)
     .map(w => w <= .04045 ? w / 12.92 : ((w + .055) / 1.055) ** 2.4);
@@ -38,7 +63,7 @@ function gestalte(info) {
   document.documentElement.style.setProperty('--akzenttext', hell > .2 ? '#141a3a' : '#ffffff');
   for (const el of document.querySelectorAll('[data-info]')) el.textContent = info[el.dataset.info];
   const art = document.body.dataset.titel;
-  document.title = art ? `${art} – ${info.titel}` : info.titel;
+  document.title = art ? `${t(art)} – ${info.titel}` : info.titel;
   return 'ohneHimmel' in document.body.dataset ? null : zeichneHimmel(info.hintergrund);
 }
 
@@ -57,6 +82,7 @@ async function zeichneHimmel(hintergrund) {
 
 /** Zeigt sofort das zuletzt bekannte Aussehen, bevor der Server antwortet. */
 function gestalteAusSpeicher() {
+  setzeSprache(location.search.slice(1));
   const text = merken.lies('info_' + schluessel);
   if (!text) return null;
   const info = JSON.parse(text);
@@ -70,12 +96,14 @@ function uebernehme(info) {
 
 /* ---- Fotos ---- */
 function beschreibe(foto) {
-  const t = /^(\d+)-(\d+)-(\d+)_(\d+)-(\d+)-\d+_(.+)_[^_]+\.\w+$/.exec(foto.name);
-  if (!t) return 'Foto';
-  const gast = t[6] === 'Gast' ? '' : ` von ${t[6].replace(/_/g, ' ')}`;
-  return `Foto${gast}, ${Number(t[3])}.${Number(t[2])}. um ${t[4]}:${t[5]} Uhr`;
+  const teile = /^(\d+)-(\d+)-(\d+)_(\d+)-(\d+)-\d+_(.+)_[^_]+\.\w+$/.exec(foto.name);
+  if (!teile) return t('Foto');
+  const [, , monat, tag, stunde, minute, name] = teile;
+  /* Die Sonderzeichen trennen die Schreibrichtung des Namens vom übrigen Satz. */
+  const wer = name === 'Gast' ? t('Foto') : t('Foto von {gast}', { gast: '\u2068' + name.replace(/_/g, ' ') + '\u2069' });
+  return t('{foto}, {datum} um {zeit} Uhr', { foto: wer, datum: `${Number(tag)}.${Number(monat)}.`, zeit: `${stunde}:${minute}` });
 }
-const uhrzeit = ms => new Date(ms).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+const uhrzeit = ms => new Date(ms).toLocaleString(sprache === 'he' ? 'he-IL' : 'de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /* Große Bilder: die letzten behalten, damit Blättern schnell geht. */
 const grosse = new Map();

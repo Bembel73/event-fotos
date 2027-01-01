@@ -50,11 +50,19 @@
 
     <form id="formular">
       <h2>Texte</h2>
-      <div class="feld"><label for="titel">Titel</label><input type="text" id="titel" maxlength="60" required></div>
-      <div class="feld"><label for="untertitel">Untertitel</label><input type="text" id="untertitel" maxlength="120"></div>
+      <div class="feld">
+        <label for="sprache">Sprache der Seiten für Gäste</label>
+        <select id="sprache">
+          <option value="de">Deutsch</option>
+          <option value="he">Hebräisch (עברית)</option>
+        </select>
+        <small>Gilt für Hochladen, Galerie, Diashow und Aushang. Titel, Untertitel und Hinweis schreibst du selbst in der gewünschten Sprache.</small>
+      </div>
+      <div class="feld"><label for="titel">Titel</label><input type="text" id="titel" dir="auto" maxlength="60" required></div>
+      <div class="feld"><label for="untertitel">Untertitel</label><input type="text" id="untertitel" dir="auto" maxlength="120"></div>
       <div class="feld">
         <label for="hinweis">Hinweis auf der Seite zum Hochladen</label>
-        <textarea id="hinweis" maxlength="500"></textarea>
+        <textarea id="hinweis" dir="auto" maxlength="500"></textarea>
         <small>Zum Beispiel, wer die Fotos sieht und an wen man sich wendet, um eines entfernen zu lassen.</small>
       </div>
 
@@ -131,11 +139,12 @@
     nachher: 'Fotos erscheinen sofort, auch alle noch ungeprüften. Unpassende kannst du danach ausblenden.',
     aus: 'Fotos erscheinen sofort. Ausblenden kannst du sie über den Link zur Prüfung trotzdem.',
   };
+  const UNTERTITEL = { de: 'Teilt eure schönsten Momente mit uns!', he: 'שתפו אותנו ברגעים היפים שלכם!' };
   const VORGABE = {
-    titel: '', untertitel: 'Teilt eure schönsten Momente mit uns!', hinweis: '', hintergrund: 'dunkel', akzent: '#f2c14e',
+    sprache: 'de', titel: '', untertitel: UNTERTITEL.de, hinweis: '', hintergrund: 'dunkel', akzent: '#f2c14e',
     sekunden: 7, pruefung: 'vorher', kommentare: 'vorher', von: null, bis: null,
   };
-  const TEXTE = ['titel', 'untertitel', 'hinweis', 'hintergrund', 'akzent', 'pruefung', 'kommentare'];
+  const TEXTE = ['sprache', 'titel', 'untertitel', 'hinweis', 'hintergrund', 'akzent', 'pruefung', 'kommentare'];
   let events = [];
   let event = null;
   let geaendert = false;
@@ -143,7 +152,8 @@
   /* datetime-local kennt keine Zeitzone, gemeint ist immer die Uhrzeit dieses Geräts. */
   const inFeld = ms => ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
   const ausFeld = wert => wert ? new Date(wert).getTime() : null;
-  const adresse = (link, e) => new URL(link.seite, location.href.split('#')[0]).href + '#' + e.schluessel[link.rolle];
+  /* Die Prüfung gibt es nur auf Deutsch. */
+  const adresse = (link, e, seite = link.seite) => seitenlink(seite, e.schluessel[link.rolle], link.rolle === 'pruefung' ? 'de' : e.sprache);
 
   function melde(text, gut) {
     $('ergebnis').textContent = text;
@@ -195,7 +205,7 @@
       });
       const auf = verweis('Öffnen', url);
       reihe.append(kopieren, auf);
-      if (link.rolle === 'foto') reihe.append(verweis('QR-Aushang drucken', url.replace('#', 'aushang.html#')));
+      if (link.rolle === 'foto') reihe.append(verweis('QR-Aushang drucken', adresse(link, event, 'aushang.html')));
       const neu = knopf('Neuer Link');
       mitBestaetigung(neu, link.frage || 'Der alte Link gilt dann nicht mehr. Fortfahren?', () =>
         aendere({ aktion: 'eventLink', id: event.id, rolle: link.rolle }, `Neuer Link für „${link.name}“ erstellt.`));
@@ -291,6 +301,10 @@
     }
   });
 
+  /* Der vorgeschlagene Untertitel wechselt mit, ein eigener bleibt stehen. */
+  $('sprache').addEventListener('change', () => {
+    if (Object.values(UNTERTITEL).includes($('untertitel').value)) $('untertitel').value = UNTERTITEL[$('sprache').value];
+  });
   $('formular').addEventListener('input', () => {
     geaendert = true;
     $('pruefungtext').textContent = PRUEFTEXT[$('pruefung').value];

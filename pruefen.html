@@ -177,10 +177,12 @@
       vorschau.beobachte(bild);
       const rechts = document.createElement('div');
       const name = document.createElement('b');
+      name.dir = 'auto';
       name.textContent = k.name;
       const zeit = document.createElement('small');
       zeit.textContent = uhrzeit(k.zeit);
       const text = document.createElement('p');
+      text.dir = 'auto';
       text.textContent = k.text;
       rechts.append(name, zeit, text);
       const knopf = (beschriftung, ziel, art) => {

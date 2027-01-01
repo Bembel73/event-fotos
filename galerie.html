@@ -17,14 +17,14 @@
   dialog { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--grund); color: var(--text); overflow-y: auto; }
   #buehne { position: relative; height: 62vh; height: 62dvh; background: #08090c; }
   #gross { width: 100%; height: 100%; object-fit: contain; display: block; }
-  #zu { top: 10px; right: 10px; }
-  #zurueck { left: 10px; top: calc(50% - 23px); }
-  #vor { right: 10px; top: calc(50% - 23px); }
+  #zu { top: 10px; inset-inline-end: 10px; }
+  #zurueck { inset-inline-start: 10px; top: calc(50% - 23px); }
+  #vor { inset-inline-end: 10px; top: calc(50% - 23px); }
   #seite { max-width: 620px; margin: 0 auto; padding: 16px 20px 40px; }
   #von { margin: 0 0 14px; color: var(--leise); }
   #liste { list-style: none; margin: 0 0 20px; padding: 0; }
   #liste li { margin-bottom: 8px; padding: 10px 14px; border-radius: 10px; background: var(--flaeche); overflow-wrap: anywhere; }
-  #liste small { color: var(--leise); margin-left: 6px; }
+  #liste small { color: var(--leise); margin-inline-start: 6px; }
   #liste p { margin: 2px 0 0; white-space: pre-line; }
   form input, form textarea { margin-bottom: 14px !important; }
   #fehler { color: var(--text); }
@@ -37,8 +37,8 @@
 </head>
 <body data-thema="dunkel" data-titel="Galerie">
 <header>
-  <h1 data-info="titel"></h1>
-  <p id="meldung" role="status">Fotos werden geladen …</p>
+  <h1 data-info="titel" dir="auto"></h1>
+  <p id="meldung" role="status" data-t>Fotos werden geladen …</p>
 </header>
 <main id="gitter" class="gitter"></main>
 
@@ -53,16 +53,17 @@
     <p id="von"></p>
     <ul id="liste"></ul>
     <form id="formular">
-      <label for="name">Dein Name</label>
-      <input type="text" id="name" maxlength="40" autocomplete="name">
-      <label for="text">Dein Kommentar</label>
-      <textarea id="text" maxlength="300" required></textarea>
-      <button class="knopf haupt" id="senden">Kommentieren</button>
+      <label for="name" data-t>Dein Name</label>
+      <input type="text" id="name" dir="auto" maxlength="40" autocomplete="name">
+      <label for="text" data-t>Dein Kommentar</label>
+      <textarea id="text" dir="auto" maxlength="300" required></textarea>
+      <button class="knopf haupt" id="senden" data-t>Kommentieren</button>
       </form>
     <p id="fehler" class="fehler" role="status"></p>
   </div>
 </dialog>
 
+<script src="sprachen.js"></script>
 <script src="gemeinsam.js"></script>
 <script>
   const ABFRAGE_MS = 60000;
@@ -91,8 +92,9 @@
       return anzahl ? '💬 ' + anzahl : '';
     });
     $('meldung').textContent = fotos.length
-      ? `${fotos.length} ${fotos.length === 1 ? 'Foto' : 'Fotos'}. Tippt auf ein Bild, um es groß zu sehen${mitKommentaren ? ' und zu kommentieren' : ''}.`
-      : 'Hier sind noch keine Fotos.';
+      ? (fotos.length === 1 ? t('1 Foto.') : t('{n} Fotos.', { n: fotos.length })) + ' '
+        + t(mitKommentaren ? 'Tippt auf ein Bild, um es groß zu sehen und zu kommentieren.' : 'Tippt auf ein Bild, um es groß zu sehen.')
+      : t('Hier sind noch keine Fotos.');
   }
 
   /* ---- Großansicht ---- */
@@ -114,7 +116,7 @@
       $('gross').src = url;
       const naechstes = fotos[fotos.findIndex(f => f.id === id) + 1];
       if (naechstes) ladeGross(naechstes.id).catch(() => {});
-    }).catch(() => { if (offen === id) $('fehler').textContent = 'Das große Foto konnte nicht geladen werden.'; });
+    }).catch(() => { if (offen === id) $('fehler').textContent = t('Das große Foto konnte nicht geladen werden.'); });
   }
 
   function schliessen() { $('ansicht').close(); }
@@ -128,6 +130,8 @@
     const ziel = fotos[fotos.findIndex(f => f.id === offen) + schritt];
     if (ziel) oeffnen(ziel.id);
   }
+  /* Auf Hebräisch läuft alles von rechts nach links, auch das Blättern. */
+  const richtung = () => sprache === 'he' ? -1 : 1;
   function zeigePfeile() {
     const i = fotos.findIndex(f => f.id === offen);
     $('zurueck').hidden = i <= 0;
@@ -138,8 +142,8 @@
   $('vor').addEventListener('click', () => nachbar(1));
   addEventListener('keydown', e => {
     if (!offen || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
-    if (e.key === 'ArrowLeft') nachbar(-1);
-    if (e.key === 'ArrowRight') nachbar(1);
+    if (e.key === 'ArrowLeft') nachbar(-richtung());
+    if (e.key === 'ArrowRight') nachbar(richtung());
   });
   let wischStart = null;
   $('buehne').addEventListener('touchstart', e => { wischStart = e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
@@ -147,7 +151,7 @@
     if (!wischStart) return;
     const x = e.changedTouches[0].clientX - wischStart.clientX;
     const y = e.changedTouches[0].clientY - wischStart.clientY;
-    if (Math.abs(x) > 50 && Math.abs(x) > 2 * Math.abs(y)) nachbar(x < 0 ? 1 : -1);
+    if (Math.abs(x) > 50 && Math.abs(x) > 2 * Math.abs(y)) nachbar(x < 0 ? richtung() : -richtung());
   });
 
   /* ---- Kommentare ---- */
@@ -155,10 +159,12 @@
     const zeilen = (kommentare[offen] || []).map(k => {
       const li = document.createElement('li');
       const name = document.createElement('b');
-      name.textContent = k.name;
+      name.dir = 'auto';
+      name.textContent = k.name === 'Gast' ? t('Gast') : k.name;
       const zeit = document.createElement('small');
-      zeit.textContent = new Date(k.zeit).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+      zeit.textContent = uhrzeit(k.zeit);
       const text = document.createElement('p');
+      text.dir = 'auto';
       text.textContent = k.text;
       li.append(name, zeit, text);
       return li;
@@ -171,11 +177,11 @@
     e.preventDefault();
     const id = offen;
     const text = $('text').value.trim();
-    if (!text) { $('fehler').textContent = 'Schreib zuerst einen Kommentar.'; return; }
+    if (!text) { $('fehler').textContent = t('Schreib zuerst einen Kommentar.'); return; }
     merken.setze('gast', $('name').value.trim());
     $('fehler').textContent = '';
     $('senden').disabled = true;
-    $('senden').textContent = 'Wird gesendet …';
+    $('senden').textContent = t('Wird gesendet …');
     try {
       const { kommentar, wartet } = await server({ aktion: 'kommentar', id, name: $('name').value, text });
       if (!wartet) kommentare[id] = [...(kommentare[id] || []).filter(k => k.id !== kommentar.id), kommentar];
@@ -183,29 +189,29 @@
       if (offen === id) {
         $('text').value = '';
         zeigeKommentare();
-        if (wartet) $('fehler').textContent = 'Danke! Dein Kommentar erscheint, sobald er freigegeben ist.';
+        if (wartet) $('fehler').textContent = t('Danke! Dein Kommentar erscheint, sobald er freigegeben ist.');
       }
       zeichne();
     } catch (x) {
       $('fehler').textContent = fehlertext(x);
     } finally {
       $('senden').disabled = false;
-      $('senden').textContent = 'Kommentieren';
+      $('senden').textContent = t('Kommentieren');
     }
   });
 
   /* ---- Start ---- */
   (async () => {
-    if (!schluessel) { $('meldung').textContent = 'In diesem Link fehlt der geheime Schlüssel.'; return; }
     gestalteAusSpeicher();
+    if (!schluessel) { $('meldung').textContent = t('In diesem Link fehlt der geheime Schlüssel.'); return; }
     for (;;) {
       try {
         /* Das erste Mal immer laden, auch in einem Hintergrund-Tab. Danach nur, wenn jemand hinsieht. */
         if (!document.hidden || !fotos.length) await aktualisieren();
         await warte(ABFRAGE_MS);
       } catch (e) {
-        if (keinZugriff(e)) { schliessen(); $('gitter').hidden = true; $('meldung').textContent = 'Dieser Link ist nicht gültig.'; return; }
-        if (!fotos.length) $('meldung').textContent = 'Keine Verbindung. Neuer Versuch …';
+        if (keinZugriff(e)) { schliessen(); $('gitter').hidden = true; $('meldung').textContent = t('Dieser Link ist nicht gültig.'); return; }
+        if (!fotos.length) $('meldung').textContent = t('Keine Verbindung. Neuer Versuch …');
         await warte(5000);
       }
     }

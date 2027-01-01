@@ -31,12 +31,13 @@
 </style>
 </head>
 <body data-thema="dunkel" data-titel="Diashow">
-<div id="start"><h1 data-info="titel"></h1><p id="meldung">Fotos werden geladen …</p></div>
+<div id="start"><h1 data-info="titel" dir="auto"></h1><p id="meldung" data-t>Fotos werden geladen …</p></div>
 <div class="folie"><img class="unschaerfe" alt=""><img alt=""></div>
 <div class="folie"><img class="unschaerfe" alt=""><img alt=""></div>
-<div id="name"></div>
-<div id="qr" hidden><div id="code"></div>Mach mit!</div>
-<div id="hinweis">Klick oder F: Vollbild · Leertaste: Pause · Pfeil rechts: weiter</div>
+<div id="name" dir="auto"></div>
+<div id="qr" hidden><div id="code"></div><span data-t>Mach mit!</span></div>
+<div id="hinweis" data-t>Klick oder F: Vollbild · Leertaste: Pause · Pfeil rechts: weiter</div>
+<script src="sprachen.js"></script>
 <script src="gemeinsam.js"></script>
 <script src="qr.js"></script>
 <script>
@@ -56,13 +57,13 @@
   let beendet = false;
   let qrFuer = '';
 
-  function melde(text) { $('meldung').textContent = text; }
+  function melde(text) { $('meldung').textContent = t(text); }
 
   function zeigeInfo(info) {
     uebernehme(info);
     sekunden = info.sekunden;
     $('qr').hidden = !info.offen;
-    const ziel = new URL('./', location.href.split('#')[0]).href + '#' + info.fotoSchluessel;
+    const ziel = seitenlink('./', info.fotoSchluessel, info.sprache);
     if (ziel !== qrFuer) { qrFuer = ziel; $('code').innerHTML = qrSvg(ziel); }
   }
 

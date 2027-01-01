@@ -35,25 +35,26 @@
 </head>
 <body data-thema="dunkel">
 <main>
-  <h1 data-info="titel"></h1>
-  <p class="unter" data-info="untertitel"></p>
+  <h1 data-info="titel" dir="auto"></h1>
+  <p class="unter" data-info="untertitel" dir="auto"></p>
 
   <p id="zu" hidden></p>
   <div id="knoepfe">
-    <label class="feld" for="gast">Dein Name (freiwillig)</label>
-    <input type="text" id="gast" maxlength="40" autocomplete="name">
+    <label class="feld" for="gast" data-t>Dein Name (freiwillig)</label>
+    <input type="text" id="gast" dir="auto" maxlength="40" autocomplete="name">
 
     <input type="file" id="kamera" accept="image/*" capture="environment">
-    <label class="knopf haupt" for="kamera">Foto aufnehmen</label>
+    <label class="knopf haupt" for="kamera" data-t>Foto aufnehmen</label>
     <input type="file" id="galerie" accept="image/*" multiple>
-    <label class="knopf" for="galerie">Aus Galerie auswählen</label>
-    <p class="notiz" id="pruefhinweis" hidden>Dein Foto erscheint, sobald es freigegeben ist.</p>
+    <label class="knopf" for="galerie" data-t>Aus Galerie auswählen</label>
+    <p class="notiz" id="pruefhinweis" data-t hidden>Dein Foto erscheint, sobald es freigegeben ist.</p>
   </div>
-  <p class="notiz" id="hinweis" data-info="hinweis" hidden></p>
+  <p class="notiz" id="hinweis" data-info="hinweis" dir="auto" hidden></p>
 
   <p id="status" role="status"></p>
   <div id="liste"></div>
 </main>
+<script src="sprachen.js"></script>
 <script src="gemeinsam.js"></script>
 <script>
   const MAX_BYTES = 25 * 1024 * 1024;
@@ -110,16 +111,16 @@
   function setze(foto, zustand, text) {
     foto.zustand = zustand;
     foto.el.className = 'bild ' + zustand;
-    foto.text.textContent = text;
+    foto.text.textContent = t(text);
     const zahl = z => fotos.filter(f => f.zustand === z).length;
     const offen = zahl('wartet') + zahl('laedt');
     const fertig = zahl('fertig');
     const fehler = zahl('fehler');
     $('status').textContent = offen
-      ? `${fertig} von ${fotos.length} hochgeladen. Bitte die Seite offen lassen.`
+      ? t('{fertig} von {alle} hochgeladen. Bitte die Seite offen lassen.', { fertig, alle: fotos.length })
       : fehler
-        ? `${fertig} hochgeladen, ${fehler} fehlgeschlagen. Zum Wiederholen auf das Foto tippen.`
-        : `Danke! ${fertig === 1 ? 'Dein Foto ist' : 'Alle ' + fertig + ' Fotos sind'} angekommen.`;
+        ? t('{fertig} hochgeladen, {fehler} fehlgeschlagen. Zum Wiederholen auf das Foto tippen.', { fertig, fehler })
+        : fertig === 1 ? t('Danke! Dein Foto ist angekommen.') : t('Danke! Alle {fertig} Fotos sind angekommen.', { fertig });
   }
 
   function weiter() {
@@ -202,8 +203,8 @@
     $('knoepfe').hidden = !info.offen;
     $('zu').hidden = info.offen;
     $('zu').textContent = info.von && info.von > Date.now()
-      ? `Ab ${uhrzeit(info.von)} Uhr könnt ihr hier Fotos hochladen.`
-      : 'Das Hochladen ist beendet. Danke für eure Fotos!';
+      ? t('Ab {zeit} Uhr könnt ihr hier Fotos hochladen.', { zeit: uhrzeit(info.von) })
+      : t('Das Hochladen ist beendet. Danke für eure Fotos!');
     $('pruefhinweis').hidden = info.pruefung !== 'vorher' || !info.offen;
   }
   async function ladeInfo() {
@@ -214,13 +215,13 @@
   function ungueltig(text) {
     $('knoepfe').hidden = true;
     $('zu').hidden = false;
-    $('zu').textContent = text;
+    $('zu').textContent = t(text);
   }
 
   (async () => {
+    const bekannt = gestalteAusSpeicher();
     if (!schluessel) { ungueltig('Bitte scanne den QR-Code noch einmal.'); return; }
     /* Die Knöpfe sind sofort da. Ob das Hochladen offen ist, prüft der Server bei jedem Foto. */
-    const bekannt = gestalteAusSpeicher();
     if (bekannt) { $('hinweis').hidden = !bekannt.hinweis; $('pruefhinweis').hidden = bekannt.pruefung !== 'vorher'; }
     let geladen = false;
     for (;;) {

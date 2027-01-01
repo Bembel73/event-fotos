@@ -25,26 +25,28 @@
 </style>
 </head>
 <body data-thema="dunkel" data-titel="QR-Aushang">
-<h1 data-info="titel"></h1>
-<p data-info="untertitel"></p>
+<h1 data-info="titel" dir="auto"></h1>
+<p data-info="untertitel" dir="auto"></p>
 <div id="code"></div>
-<p id="anleitung">QR-Code mit der Handykamera scannen,<br>Foto machen, fertig.</p>
-<button type="button" class="knopf haupt" id="drucken" disabled>Drucken</button>
+<p id="anleitung"><span data-t>QR-Code mit der Handykamera scannen,</span><br><span data-t>Foto machen, fertig.</span></p>
+<button type="button" class="knopf haupt" id="drucken" data-t disabled>Drucken</button>
+<script src="sprachen.js"></script>
 <script src="gemeinsam.js"></script>
 <script src="qr.js"></script>
 <script>
   $('drucken').addEventListener('click', () => print());
   (async () => {
+    gestalteAusSpeicher();
     try {
       if (!schluessel) throw new Error();
       const { info } = await server({ aktion: 'info' });
       if (info.rolle !== 'foto') throw new Error();
       await uebernehme(info);
-      $('code').innerHTML = qrSvg(new URL('./', location.href.split('#')[0]).href + '#' + schluessel);
+      $('code').innerHTML = qrSvg(seitenlink('./', schluessel, info.sprache));
       $('drucken').disabled = false;
     } catch (e) {
       $('code').hidden = $('drucken').hidden = true;
-      $('anleitung').textContent = keinZugriff(e) || !schluessel ? 'Dieser Link ist nicht gültig.' : 'Keine Verbindung. Lade die Seite bitte neu.';
+      $('anleitung').textContent = t(keinZugriff(e) || !schluessel ? 'Dieser Link ist nicht gültig.' : 'Keine Verbindung. Lade die Seite bitte neu.');
     }
   })();
 </script>

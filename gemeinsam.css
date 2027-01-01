@@ -25,6 +25,6 @@ label { display: block; margin-bottom: 5px; font-size: 15px; }
 .gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(30vw, 210px), 1fr)); gap: 6px; }
 .kachel { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--kachel); }
 .kachel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.kachel span { position: absolute; right: 5px; bottom: 5px; padding: 1px 8px; border-radius: 10px; background: var(--akzent); color: var(--akzenttext); font-size: 13px; font-weight: 600; }
+.kachel span { position: absolute; inset-inline-end: 5px; bottom: 5px; padding: 1px 8px; border-radius: 10px; background: var(--akzent); color: var(--akzenttext); font-size: 13px; font-weight: 600; }
 .kachel span:empty { display: none; }
 .rund { position: absolute; width: 46px; height: 46px; border: 0; border-radius: 50%; background: #141a45; color: #fff; font-size: 24px; line-height: 1; }
