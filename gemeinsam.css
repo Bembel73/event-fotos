@@ -1,0 +1,30 @@
+/* Farben für alle Seiten. Das Thema setzt gemeinsam.js am body, die Akzentfarbe an --akzent. */
+:root { --akzent: #f2c14e; --akzenttext: #141a3a; }
+body { --grund: #0b1030; --flaeche: #1b2250; --kachel: #2a3163; --text: #fff; --leise: #d3d8f2; --fehler: #ffb3bf; --fokus: #6cc6ff; }
+body[data-thema=dunkel] { --grund: #17181c; --flaeche: #26282e; --kachel: #34373f; --leise: #d0d2d8; }
+body[data-thema=hell] { --grund: #f7f6f3; --flaeche: #fff; --kachel: #e2e0da; --text: #22242a; --leise: #565a63; --fehler: #a3202f; --fokus: #0b62c4; }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--grund); color: var(--text); font: 17px/1.45 system-ui, -apple-system, sans-serif; }
+h1 { font: 400 36px/1.15 Georgia, serif; margin: 0 0 8px; overflow-wrap: anywhere; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
+
+input[type=text], input[type=number], input[type=datetime-local], select, textarea {
+  display: block; width: 100%; min-height: 50px; padding: 12px 14px; border: 1px solid #8a8fa8; border-radius: 10px; background: #fff; color: #141a3a; }
+textarea { min-height: 84px; resize: vertical; }
+label { display: block; margin-bottom: 5px; font-size: 15px; }
+
+.knopf { display: block; width: 100%; padding: 15px; border: 2px solid var(--akzent); border-radius: 12px; background: var(--flaeche); color: var(--text); font-weight: 600; font-size: 18px; text-align: center; text-decoration: none; cursor: pointer; }
+.haupt { background: var(--akzent); color: var(--akzenttext); }
+.fehler { min-height: 24px; margin: 10px 0 0; color: var(--fehler); }
+
+.gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(30vw, 210px), 1fr)); gap: 6px; }
+.kachel { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--kachel); }
+.kachel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.kachel span { position: absolute; right: 5px; bottom: 5px; padding: 1px 8px; border-radius: 10px; background: var(--akzent); color: var(--akzenttext); font-size: 13px; font-weight: 600; }
+.kachel span:empty { display: none; }
+.rund { position: absolute; width: 46px; height: 46px; border: 0; border-radius: 50%; background: #141a45; color: #fff; font-size: 24px; line-height: 1; }

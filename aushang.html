@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>QR-Aushang</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="stylesheet" href="gemeinsam.css">
+<style>
+  @page { size: A4; margin: 0; }
+  body { width: 210mm; max-width: 100%; min-height: 100vh; margin: 0 auto; padding: 20mm 10mm; text-align: center; font-size: 24px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  h1 { font-size: 68px; line-height: 1.1; }
+  p { margin: 0; }
+  #code { width: 380px; max-width: 80vw; margin: 32px auto; padding: 4px; border-radius: 14px; background: #fff; overflow: hidden; }
+  #code svg { display: block; }
+  #drucken { width: auto; margin: 36px auto 0; padding: 14px 32px; }
+  .rakete { animation: none !important; }
+  @media print {
+    #drucken { display: none; }
+    body { height: 296mm; min-height: 0; overflow: hidden; background: var(--grund); }
+  }
+</style>
+</head>
+<body data-thema="dunkel" data-titel="QR-Aushang">
+<h1 data-info="titel"></h1>
+<p data-info="untertitel"></p>
+<div id="code"></div>
+<p id="anleitung">QR-Code mit der Handykamera scannen,<br>Foto machen, fertig.</p>
+<button type="button" class="knopf haupt" id="drucken" disabled>Drucken</button>
+<script src="gemeinsam.js"></script>
+<script src="qr.js"></script>
+<script>
+  $('drucken').addEventListener('click', () => print());
+  (async () => {
+    try {
+      if (!schluessel) throw new Error();
+      const { info } = await server({ aktion: 'info' });
+      if (info.rolle !== 'foto') throw new Error();
+      await uebernehme(info);
+      $('code').innerHTML = qrSvg(new URL('./', location.href.split('#')[0]).href + '#' + schluessel);
+      $('drucken').disabled = false;
+    } catch (e) {
+      $('code').hidden = $('drucken').hidden = true;
+      $('anleitung').textContent = keinZugriff(e) || !schluessel ? 'Dieser Link ist nicht gültig.' : 'Keine Verbindung. Lade die Seite bitte neu.';
+    }
+  })();
+</script>
+</body>
+</html>

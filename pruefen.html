@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Prüfung</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="stylesheet" href="gemeinsam.css">
+<style>
+  body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+  nav { display: grid; grid-template-columns: repeat(4, 1fr); flex: none; background: var(--flaeche); }
+  nav button { min-height: 56px; padding: 6px 2px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--leise); font-size: 14px; line-height: 1.25; }
+  nav button b { display: block; font-size: 18px; color: var(--text); }
+  nav button[aria-pressed=true] { border-color: var(--akzent); color: var(--text); }
+  nav button:focus-visible { outline-offset: -3px; }
+  #meldung { margin: 0; padding: 8px 16px; text-align: center; }
+  #meldung:empty { display: none; }
+  #meldung.schlecht { color: var(--fehler); }
+  section { flex: 1; min-height: 0; }
+  #einzeln { display: flex; flex-direction: column; }
+  #buehne { position: relative; flex: 1; min-height: 0; background: #08090c; }
+  #gross { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #zurueck { top: 10px; left: 10px; }
+  #fuss { flex: none; max-width: 640px; width: 100%; margin: 0 auto; padding: 10px 14px 16px; }
+  #von { margin: 0 0 10px; text-align: center; color: var(--leise); font-size: 15px; }
+  .paar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .paar:has([hidden]) { grid-template-columns: 1fr; }
+  #rueckgaengig { display: block; margin: 8px auto 0; padding: 8px 12px; border: 0; background: none; color: var(--text); text-decoration: underline; font-size: 15px; }
+  #leer { display: flex; align-items: center; justify-content: center; padding: 30px; text-align: center; }
+  #leer p { max-width: 420px; font-size: 19px; }
+  .rollen { overflow-y: auto; padding: 10px; }
+  .gitter { max-width: 1300px; margin: 0 auto; }
+  #kommentare ul { list-style: none; max-width: 640px; margin: 0 auto; padding: 0; }
+  #kommentare li { display: flex; gap: 12px; padding: 12px; margin-bottom: 8px; border-radius: 10px; background: var(--flaeche); }
+  #kommentare .kachel { flex: none; width: 76px; height: 76px; }
+  #kommentare li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  #kommentare small { color: var(--leise); margin-left: 6px; }
+  #kommentare p { margin: 2px 0 8px; white-space: pre-line; }
+  #kommentare li.weg p { text-decoration: line-through; }
+  .klein { min-height: 42px; margin: 0 8px 4px 0; padding: 8px 14px; border: 1px solid var(--akzent); border-radius: 9px; background: none; color: var(--text); font-size: 15px; }
+  .klein.haupt { background: var(--akzent); color: var(--akzenttext); }
+</style>
+</head>
+<body data-thema="dunkel" data-titel="Prüfung" data-ohne-himmel>
+<nav id="reiter">
+  <button type="button" data-reiter="neu"><b>–</b>Neu</button>
+  <button type="button" data-reiter="kommentare"><b>–</b>Kommentare</button>
+  <button type="button" data-reiter="gezeigt"><b>–</b>Gezeigt</button>
+  <button type="button" data-reiter="weg"><b>–</b>Ausgeblendet</button>
+</nav>
+<p id="meldung" role="status">Fotos werden geladen …</p>
+
+<section id="einzeln" hidden>
+  <div id="buehne">
+    <img id="gross" alt="">
+    <button type="button" class="rund" id="zurueck" aria-label="Zurück zur Übersicht">×</button>
+  </div>
+  <div id="fuss">
+    <p id="von"></p>
+    <div class="paar">
+      <button type="button" class="knopf" id="nein">Ausblenden</button>
+      <button type="button" class="knopf haupt" id="ja">Freigeben</button>
+    </div>
+    <button type="button" id="rueckgaengig" hidden>Letzte Entscheidung zurücknehmen</button>
+  </div>
+</section>
+<section id="leer" hidden><p></p></section>
+<section id="uebersicht" class="rollen" hidden><div class="gitter" id="gitter"></div></section>
+<section id="kommentare" class="rollen" hidden><ul></ul></section>
+
+<script src="gemeinsam.js"></script>
+<script>
+  const ABFRAGE_MS = 8000;
+  const VORAUS = 3;
+  const MINDESTENS_SICHTBAR_MS = 600;
+  let info = null;
+  let fotos = [];
+  let kommentare = [];
+  let reiter = 'neu';
+  let angetippt = null;
+  let gezeigtesFoto = null;
+  let letzte = null;
+  const kacheln = new Map();
+  /* Eigene Entscheidungen gelten sofort. Der Server meldet sie manchmal erst etwas später zurück. */
+  const entschieden = new Map();
+  const ketten = new Map();
+
+  const status = x => entschieden.has(x.id) ? entschieden.get(x.id).status : x.status;
+  const gezeigt = f => status(f) === 'frei' || (status(f) === 'neu' && info.pruefung !== 'vorher');
+  const mitStatus = s => fotos.filter(f => status(f) === s);
+
+  function melde(text, schlecht) {
+    $('meldung').textContent = text;
+    $('meldung').classList.toggle('schlecht', Boolean(schlecht));
+  }
+
+  function zeichne() {
+    if (!info) return;
+    const neue = mitStatus('neu');
+    const offeneKommentare = kommentare.filter(k => status(k) === 'neu');
+    const zahlen = { neu: neue.length, kommentare: offeneKommentare.length, gezeigt: fotos.filter(gezeigt).length, weg: mitStatus('weg').length };
+    for (const k of document.querySelectorAll('nav button')) {
+      k.firstElementChild.textContent = zahlen[k.dataset.reiter];
+      k.setAttribute('aria-pressed', k.dataset.reiter === reiter);
+    }
+    if (angetippt && !fotos.some(f => f.id === angetippt)) angetippt = null;
+    const foto = reiter === 'neu' ? neue[0] : reiter === 'kommentare' ? null : fotos.find(f => f.id === angetippt);
+
+    $('einzeln').hidden = !foto;
+    $('kommentare').hidden = reiter !== 'kommentare' || !kommentare.length;
+    const liste = reiter === 'gezeigt' ? fotos.filter(gezeigt) : reiter === 'weg' ? mitStatus('weg') : [];
+    $('uebersicht').hidden = Boolean(foto) || !liste.length;
+    $('leer').hidden = !($('einzeln').hidden && $('kommentare').hidden && $('uebersicht').hidden);
+    $('leer').firstElementChild.textContent = {
+      neu: 'Alles geprüft. Neue Fotos erscheinen hier von selbst.',
+      kommentare: info.kommentare === 'aus' ? 'Kommentare sind für dieses Event ausgeschaltet.' : 'Noch keine Kommentare.',
+      gezeigt: 'Noch kein Foto ist zu sehen.',
+      weg: 'Kein Foto ist ausgeblendet.',
+    }[reiter];
+
+    if (foto) zeigeFoto(foto, neue); else gezeigtesFoto = null;
+    if (reiter === 'gezeigt' || reiter === 'weg') zeichneGitter($('gitter'), kacheln, [...liste].reverse(), id => { angetippt = id; zeichne(); });
+    if (reiter === 'kommentare') zeichneKommentare();
+    /* Im leeren Zustand soll ein Irrtum beim letzten Foto auch noch zurücknehmbar sein. */
+    $('rueckgaengig').hidden = !letzte || reiter !== 'neu';
+    (foto ? $('fuss') : $('leer')).append($('rueckgaengig'));
+    $('leer').style.flexDirection = 'column';
+  }
+
+  function zeigeFoto(foto, neue) {
+    $('zurueck').hidden = reiter === 'neu';
+    $('von').textContent = beschreibe(foto);
+    $('nein').hidden = status(foto) === 'weg';
+    $('ja').hidden = status(foto) === 'frei';
+    $('ja').textContent = status(foto) === 'weg' ? 'Wieder zeigen' : info.pruefung === 'vorher' ? 'Freigeben' : 'In Ordnung';
+    if (gezeigtesFoto === foto.id) return;
+    gezeigtesFoto = foto.id;
+    $('gross').alt = beschreibe(foto);
+    $('gross').src = kleine.get(foto.id) || 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+    /* Erst entscheiden lassen, wenn das Foto wirklich zu sehen ist. Ein Doppeltipp darf nicht schon das nächste treffen. */
+    $('ja').disabled = $('nein').disabled = true;
+    const freischalten = async () => {
+      await warte(MINDESTENS_SICHTBAR_MS);
+      if (gezeigtesFoto === foto.id) $('ja').disabled = $('nein').disabled = false;
+    };
+    ladeGross(foto.id).then(async url => {
+      if (gezeigtesFoto !== foto.id) return;
+      $('gross').src = url;
+      try { await $('gross').decode(); } catch (e) {}
+      freischalten();
+      if (reiter === 'neu') neue.slice(1, 1 + VORAUS).forEach(f => ladeGross(f.id).catch(() => {}));
+    }).catch(e => {
+      if (gezeigtesFoto !== foto.id) return;
+      /* Ohne Bild lässt sich nur ausblenden, nicht ungesehen freigeben. */
+      $('nein').disabled = false;
+      melde('Das Foto konnte nicht geladen werden. ' + fehlertext(e), true);
+      setTimeout(() => { if (gezeigtesFoto === foto.id) { gezeigtesFoto = null; zeichne(); } }, 5000);
+    });
+  }
+
+  let gezeichnet = '';
+  function zeichneKommentare() {
+    /* Nur bei Änderungen neu aufbauen, sonst verschwinden Knöpfe beim Antippen. */
+    const jetzt = JSON.stringify([info.kommentare, kommentare.map(k => [k.id, status(k)])]);
+    if (jetzt === gezeichnet) return;
+    gezeichnet = jetzt;
+    const reihenfolge = [...kommentare].reverse().sort((a, b) => (status(b) === 'neu') - (status(a) === 'neu'));
+    $('kommentare').firstElementChild.replaceChildren(...reihenfolge.map(k => {
+      const li = document.createElement('li');
+      li.className = status(k);
+      const bild = document.createElement('div');
+      bild.className = 'kachel';
+      bild.dataset.id = k.foto;
+      vorschau.beobachte(bild);
+      const rechts = document.createElement('div');
+      const name = document.createElement('b');
+      name.textContent = k.name;
+      const zeit = document.createElement('small');
+      zeit.textContent = uhrzeit(k.zeit);
+      const text = document.createElement('p');
+      text.textContent = k.text;
+      rechts.append(name, zeit, text);
+      const knopf = (beschriftung, ziel, art) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'klein ' + art;
+        b.textContent = beschriftung;
+        b.addEventListener('click', () => entscheide(k, ziel, 'kommentarStatus'));
+        rechts.append(b);
+      };
+      if (status(k) !== 'weg') knopf('Ausblenden', 'weg', '');
+      if (status(k) !== 'frei') knopf(status(k) === 'weg' ? 'Wieder zeigen' : info.kommentare === 'vorher' ? 'Freigeben' : 'In Ordnung', 'frei', 'haupt');
+      li.append(bild, rechts);
+      return li;
+    }));
+  }
+
+  /* Zeigt die Entscheidung sofort und speichert sie im Hintergrund, pro Foto streng der Reihe nach. */
+  function entscheide(x, ziel, aktion) {
+    const eintrag = { status: ziel, seit: Infinity };
+    entschieden.set(x.id, eintrag);
+    melde('');
+    zeichne();
+    const kette = (ketten.get(x.id) || Promise.resolve()).then(async () => {
+      for (let versuch = 1; ; versuch++) {
+        try { await server({ aktion, id: x.id, status: ziel }); break; } catch (e) {
+          if (versuch < 3 && !e.endgueltig) { await warte(1500 * versuch); continue; }
+          if (entschieden.get(x.id) === eintrag) entschieden.delete(x.id);
+          if (letzte && letzte.id === x.id) letzte = null;
+          melde('Eine Entscheidung wurde nicht gespeichert. ' + fehlertext(e), true);
+          zeichne();
+          return;
+        }
+      }
+      eintrag.seit = Date.now();
+    });
+    ketten.set(x.id, kette);
+  }
+
+  function entscheideFoto(ziel) {
+    const foto = fotos.find(f => f.id === gezeigtesFoto);
+    if (!foto) return;
+    letzte = reiter === 'neu' ? foto : null;
+    angetippt = null;
+    entscheide(foto, ziel, 'fotoStatus');
+  }
+  $('ja').addEventListener('click', () => entscheideFoto('frei'));
+  $('nein').addEventListener('click', () => entscheideFoto('weg'));
+  $('rueckgaengig').addEventListener('click', () => {
+    const foto = letzte;
+    letzte = null;
+    if (foto) entscheide(foto, 'neu', 'fotoStatus');
+  });
+  $('zurueck').addEventListener('click', () => { angetippt = null; zeichne(); });
+  $('reiter').addEventListener('click', e => {
+    const k = e.target.closest('button');
+    if (!k) return;
+    reiter = k.dataset.reiter;
+    angetippt = null;
+    melde('');
+    zeichne();
+  });
+
+  async function aktualisieren() {
+    const gefragt = Date.now();
+    const daten = await server({ aktion: 'pruefliste' });
+    const erstes = !info;
+    info = daten.info;
+    fotos = daten.fotos;
+    kommentare = daten.kommentare;
+    for (const x of [...fotos, ...kommentare]) {
+      const e = entschieden.get(x.id);
+      if (e && e.seit < gefragt && (e.status === x.status || gefragt - e.seit > 60000)) entschieden.delete(x.id);
+    }
+    uebernehme(info);
+    if (erstes) {
+      melde('');
+      if (info.pruefung === 'aus') {
+        reiter = 'gezeigt';
+        melde('Die Prüfung ist ausgeschaltet. Alle Fotos erscheinen sofort, ausblenden kannst du sie trotzdem.');
+      }
+    }
+    zeichne();
+  }
+
+  (async () => {
+    if (!schluessel) { melde('In diesem Link fehlt der geheime Schlüssel.', true); return; }
+    gestalteAusSpeicher();
+    let gestoert = false;
+    for (;;) {
+      try {
+        if (!document.hidden) await aktualisieren();
+        if (gestoert) { gestoert = false; melde(''); }
+        await warte(ABFRAGE_MS);
+      } catch (e) {
+        if (keinZugriff(e)) {
+          info = null;
+          for (const s of document.querySelectorAll('section, nav')) s.hidden = true;
+          melde('Dieser Link ist nicht gültig.', true);
+          return;
+        }
+        gestoert = true;
+        melde('Keine Verbindung. Neuer Versuch …', true);
+        await warte(5000);
+      }
+    }
+  })();
+</script>
+</body>
+</html>

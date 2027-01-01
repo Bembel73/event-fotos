@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Fotos hochladen</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://www.googleapis.com" crossorigin>
+<link rel="stylesheet" href="gemeinsam.css">
+<style>
+  main { max-width: 480px; margin: 0 auto; padding: 44px 20px 290px; }
+  h1, .unter, .feld, #status, #zu, .notiz { text-shadow: 0 0 6px var(--grund), 0 0 3px var(--grund); }
+  h1 { text-align: center; min-height: 41px; }
+  .unter { text-align: center; margin: 0 0 32px; min-height: 25px; color: var(--leise); }
+  #gast { margin-bottom: 20px; }
+  .knopf { margin-bottom: 12px; padding: 18px; }
+  label.knopf { font-size: 18px; }
+  input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  input:focus-visible + .knopf { outline: 3px solid var(--fokus); outline-offset: 2px; }
+  .notiz { margin: 14px 0 0; font-size: 15px; color: var(--leise); white-space: pre-line; overflow-wrap: anywhere; }
+  #zu { font-size: 20px; text-align: center; }
+  #status { min-height: 50px; margin: 16px 0; text-align: center; }
+  #liste { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .bild { position: relative; aspect-ratio: 1; border: 0; padding: 0; border-radius: 8px; overflow: hidden; background: var(--kachel); }
+  .bild img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .5; }
+  .bild.fertig img { opacity: 1; }
+  .bild span { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px; font-size: 13px; background: #0b1030; color: #fff; text-align: center; }
+  .bild.fertig span { background: var(--akzent); color: var(--akzenttext); }
+  .bild.fehler { margin: 0; }
+  .bild.fehler span { background: #a33327; }
+</style>
+</head>
+<body data-thema="dunkel">
+<main>
+  <h1 data-info="titel"></h1>
+  <p class="unter" data-info="untertitel"></p>
+
+  <p id="zu" hidden></p>
+  <div id="knoepfe">
+    <label class="feld" for="gast">Dein Name (freiwillig)</label>
+    <input type="text" id="gast" maxlength="40" autocomplete="name">
+
+    <input type="file" id="kamera" accept="image/*" capture="environment">
+    <label class="knopf haupt" for="kamera">Foto aufnehmen</label>
+    <input type="file" id="galerie" accept="image/*" multiple>
+    <label class="knopf" for="galerie">Aus Galerie auswählen</label>
+    <p class="notiz" id="pruefhinweis" hidden>Dein Foto erscheint, sobald es freigegeben ist.</p>
+  </div>
+  <p class="notiz" id="hinweis" data-info="hinweis" hidden></p>
+
+  <p id="status" role="status"></p>
+  <div id="liste"></div>
+</main>
+<script src="gemeinsam.js"></script>
+<script>
+  const MAX_BYTES = 25 * 1024 * 1024;
+  const GLEICHZEITIG = 3;
+  const fotos = [];
+  let aktiv = 0;
+
+  $('gast').value = merken.lies('gast') || '';
+  $('gast').addEventListener('change', () => merken.setze('gast', $('gast').value));
+
+  for (const id of ['kamera', 'galerie']) {
+    $(id).addEventListener('change', e => {
+      for (const datei of e.target.files) hinzufuegen(datei);
+      e.target.value = '';
+      weiter();
+    });
+  }
+
+  function typVon(datei) {
+    if (datei.type) return datei.type === 'image/jpg' ? 'image/jpeg' : datei.type;
+    const endung = datei.name.split('.').pop().toLowerCase();
+    return 'image/' + (endung === 'jpg' ? 'jpeg' : endung);
+  }
+
+  function hinzufuegen(datei) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    const img = document.createElement('img');
+    img.alt = '';
+    img.onerror = () => img.remove();
+    img.src = URL.createObjectURL(datei);
+    const text = document.createElement('span');
+    el.append(img, text);
+    $('liste').prepend(el);
+
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(10)),
+      b => b.toString(16).padStart(2, '0')).join('');
+    const foto = { id, datei, el, text, gast: $('gast').value, versuche: 0 };
+    el.addEventListener('click', () => {
+      if (foto.zustand !== 'fehler' || foto.endgueltig) return;
+      foto.versuche = 0;
+      setze(foto, 'wartet', 'Wartet');
+      weiter();
+    });
+    fotos.push(foto);
+    if (datei.size > MAX_BYTES) {
+      foto.endgueltig = true;
+      setze(foto, 'fehler', 'Zu groß');
+    } else {
+      setze(foto, 'wartet', 'Wartet');
+    }
+  }
+
+  function setze(foto, zustand, text) {
+    foto.zustand = zustand;
+    foto.el.className = 'bild ' + zustand;
+    foto.text.textContent = text;
+    const zahl = z => fotos.filter(f => f.zustand === z).length;
+    const offen = zahl('wartet') + zahl('laedt');
+    const fertig = zahl('fertig');
+    const fehler = zahl('fehler');
+    $('status').textContent = offen
+      ? `${fertig} von ${fotos.length} hochgeladen. Bitte die Seite offen lassen.`
+      : fehler
+        ? `${fertig} hochgeladen, ${fehler} fehlgeschlagen. Zum Wiederholen auf das Foto tippen.`
+        : `Danke! ${fertig === 1 ? 'Dein Foto ist' : 'Alle ' + fertig + ' Fotos sind'} angekommen.`;
+  }
+
+  function weiter() {
+    while (aktiv < GLEICHZEITIG) {
+      const foto = fotos.find(f => f.zustand === 'wartet');
+      if (!foto) return;
+      aktiv++;
+      setze(foto, 'laedt', 'Lädt …');
+      sende(foto)
+        .then(() => setze(foto, 'fertig', 'Fertig'))
+        .catch(async e => {
+          if (e.endgueltig) {
+            setze(foto, 'fehler', 'Nicht möglich');
+            $('status').textContent = fehlertext(e);
+            ladeInfo().catch(() => {});
+            return;
+          }
+          foto.versuche++;
+          if (foto.versuche < 3) {
+            await new Promise(r => setTimeout(r, 2000 * foto.versuche));
+            setze(foto, 'wartet', 'Wartet');
+          } else {
+            setze(foto, 'fehler', 'Nochmal?');
+          }
+        })
+        .finally(() => { aktiv--; weiter(); });
+    }
+  }
+
+  /* Sendet an Drive. Ohne Inhalt wird nur gefragt, wie viel schon angekommen ist. */
+  function anDrive(foto, inhalt, bereich) {
+    return new Promise((ok, fehler) => {
+      const x = new XMLHttpRequest();
+      x.open('PUT', foto.adresse);
+      if (bereich) x.setRequestHeader('Content-Range', bereich);
+      let uhr;
+      const warte = () => { clearTimeout(uhr); uhr = setTimeout(() => x.abort(), 60000); };
+      warte();
+      x.upload.onprogress = e => {
+        warte();
+        if (inhalt) foto.text.textContent = Math.round(100 * (foto.datei.size - e.total + e.loaded) / foto.datei.size) + ' %';
+      };
+      x.onload = () => { clearTimeout(uhr); ok(x); };
+      x.onerror = x.onabort = () => { clearTimeout(uhr); fehler(new Error('Verbindung unterbrochen')); };
+      x.send(inhalt);
+    });
+  }
+
+  async function sende(foto) {
+    const groesse = foto.datei.size;
+    const typ = typVon(foto.datei);
+    let ab = 0;
+    if (foto.adresse) {
+      /* Zweiter Versuch: dort weitermachen, wo die Verbindung abgebrochen ist. */
+      const stand = await anDrive(foto, null, `bytes */${groesse}`);
+      if (stand.status === 200 || stand.status === 201) return;
+      if (stand.status === 308) {
+        const bereich = /bytes=0-(\d+)/.exec(stand.getResponseHeader('Range') || '');
+        ab = bereich ? Number(bereich[1]) + 1 : 0;
+      } else {
+        foto.adresse = null;
+      }
+    }
+    if (!foto.adresse) {
+      foto.adresse = (await server({
+        aktion: 'start', id: foto.id, gast: foto.gast, typ, groesse, herkunft: location.origin,
+      })).adresse;
+    }
+    const antwort = await anDrive(foto, ab ? foto.datei.slice(ab) : foto.datei,
+      ab ? `bytes ${ab}-${groesse - 1}/${groesse}` : null);
+    if (antwort.status !== 200 && antwort.status !== 201) {
+      if (antwort.status >= 400 && antwort.status < 500) foto.adresse = null;
+      throw new Error('Drive meldet ' + antwort.status);
+    }
+  }
+
+  /* ---- Event ---- */
+  function zeigeInfo(info) {
+    $('hinweis').hidden = !info.hinweis;
+    $('knoepfe').hidden = !info.offen;
+    $('zu').hidden = info.offen;
+    $('zu').textContent = info.von && info.von > Date.now()
+      ? `Ab ${uhrzeit(info.von)} Uhr könnt ihr hier Fotos hochladen.`
+      : 'Das Hochladen ist beendet. Danke für eure Fotos!';
+    $('pruefhinweis').hidden = info.pruefung !== 'vorher' || !info.offen;
+  }
+  async function ladeInfo() {
+    const { info } = await server({ aktion: 'info' });
+    uebernehme(info);
+    zeigeInfo(info);
+  }
+  function ungueltig(text) {
+    $('knoepfe').hidden = true;
+    $('zu').hidden = false;
+    $('zu').textContent = text;
+  }
+
+  (async () => {
+    if (!schluessel) { ungueltig('Bitte scanne den QR-Code noch einmal.'); return; }
+    /* Die Knöpfe sind sofort da. Ob das Hochladen offen ist, prüft der Server bei jedem Foto. */
+    const bekannt = gestalteAusSpeicher();
+    if (bekannt) { $('hinweis').hidden = !bekannt.hinweis; $('pruefhinweis').hidden = bekannt.pruefung !== 'vorher'; }
+    for (;;) {
+      try {
+        if (!document.hidden) await ladeInfo();
+        await warte(60000);
+      } catch (e) {
+        if (keinZugriff(e)) { ungueltig('Dieser Link ist nicht mehr gültig.'); return; }
+        await warte(5000);
+      }
+    }
+  })();
+</script>
+</body>
+</html>

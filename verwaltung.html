@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Verwaltung – Event-Fotos</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="gemeinsam.css">
+<style>
+  main { max-width: 680px; margin: 0 auto; padding: 32px 20px 80px; }
+  h2 { font: 400 25px/1.2 Georgia, serif; margin: 40px 0 14px; }
+  .wahl { display: flex; gap: 10px; align-items: end; }
+  .wahl > div { flex: 1; min-width: 0; }
+  .wahl .knopf { width: auto; min-height: 50px; padding: 10px 18px; font-size: 16px; }
+  .link { padding: 14px 16px; margin-bottom: 8px; border-radius: 10px; background: var(--flaeche); }
+  .link b { display: block; }
+  .link p { margin: 2px 0 10px; color: var(--leise); font-size: 15px; }
+  .reihe { display: flex; flex-wrap: wrap; gap: 8px; }
+  .klein { min-height: 42px; padding: 8px 14px; border: 1px solid var(--akzent); border-radius: 9px; background: none; color: var(--text); font-size: 15px; text-decoration: none; }
+  .feld { margin-bottom: 18px; }
+  .feld small { display: block; margin-top: 5px; color: var(--leise); font-size: 14px; }
+  .zwei { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 14px; }
+  input[type=color] { width: 100%; height: 50px; padding: 4px; border: 1px solid #8a8fa8; border-radius: 10px; background: #fff; }
+  #stand { margin: 0 0 12px; }
+  .notiz { margin-top: -10px; color: var(--leise); font-size: 14px; }
+  #unten { position: sticky; bottom: 0; padding: 12px 0; background: var(--grund); }
+  #unten .fehler { margin: 0 0 6px; }
+  #ergebnis.gut { color: var(--text); }
+  #entfernen { margin-top: 10px; }
+</style>
+</head>
+<body data-thema="dunkel">
+<main>
+  <h1>Event-Fotos</h1>
+  <p id="meldung" role="status">Events werden geladen …</p>
+
+  <div id="inhalt" hidden>
+    <div class="wahl">
+      <div><label for="auswahl">Event</label><select id="auswahl"></select></div>
+      <button type="button" class="knopf" id="neu">Neues Event</button>
+    </div>
+
+    <section id="links">
+      <h2>Links</h2>
+      <div id="linkliste"></div>
+      <a class="klein" id="ordner" target="_blank" rel="noopener" style="display:inline-block">Fotos in Google Drive öffnen</a>
+    </section>
+
+    <form id="formular">
+      <h2>Texte</h2>
+      <div class="feld"><label for="titel">Titel</label><input type="text" id="titel" maxlength="60" required></div>
+      <div class="feld"><label for="untertitel">Untertitel</label><input type="text" id="untertitel" maxlength="120"></div>
+      <div class="feld">
+        <label for="hinweis">Hinweis auf der Seite zum Hochladen</label>
+        <textarea id="hinweis" maxlength="500"></textarea>
+        <small>Zum Beispiel, wer die Fotos sieht und an wen man sich wendet, um eines entfernen zu lassen.</small>
+      </div>
+
+      <h2>Hochladen</h2>
+      <section id="hochladen">
+        <p id="stand"></p>
+        <div class="reihe feld"><button type="button" class="klein" id="umschalten"></button></div>
+      </section>
+      <div class="zwei">
+        <div class="feld"><label for="von">Hochladen möglich ab</label><input type="datetime-local" id="von"></div>
+        <div class="feld"><label for="bis">Hochladen möglich bis</label><input type="datetime-local" id="bis"></div>
+      </div>
+      <p class="feld notiz">Leer lassen heißt: ohne Grenze.</p>
+
+      <h2>Prüfung</h2>
+      <div class="feld">
+        <label for="pruefung">Fotos</label>
+        <select id="pruefung">
+          <option value="vorher">Erst nach Freigabe zeigen</option>
+          <option value="nachher">Sofort zeigen, später prüfen</option>
+          <option value="aus">Ohne Prüfung</option>
+        </select>
+        <small id="pruefungtext"></small>
+      </div>
+      <div class="feld">
+        <label for="kommentare">Kommentare in der Galerie</label>
+        <select id="kommentare">
+          <option value="vorher">Erst nach Freigabe zeigen</option>
+          <option value="sofort">Sofort zeigen</option>
+          <option value="aus">Ausgeschaltet</option>
+        </select>
+      </div>
+
+      <h2>Aussehen</h2>
+      <div class="zwei">
+        <div class="feld">
+          <label for="hintergrund">Hintergrund</label>
+          <select id="hintergrund">
+            <option value="silvester">Frankfurt mit Feuerwerk</option>
+            <option value="skyline">Frankfurt am Abend</option>
+            <option value="dunkel">Dunkel</option>
+            <option value="hell">Hell</option>
+          </select>
+        </div>
+        <div class="feld"><label for="akzent">Farbe der Knöpfe</label><input type="color" id="akzent"></div>
+      </div>
+      <div class="feld"><label for="sekunden">Diashow: Sekunden pro Foto</label><input type="number" id="sekunden" min="3" max="60" required></div>
+
+      <div id="unten">
+        <p class="fehler" id="ergebnis" role="status"></p>
+        <button class="knopf haupt" id="speichern">Speichern</button>
+      </div>
+    </form>
+
+    <section id="gefahr">
+      <h2>Event entfernen</h2>
+      <p>Alle Links hören auf zu funktionieren. Die Fotos und Kommentare bleiben in Google Drive.</p>
+      <button type="button" class="klein" id="entfernen">Event entfernen</button>
+    </section>
+  </div>
+</main>
+
+<script src="gemeinsam.js"></script>
+<script>
+  const LINKS = [
+    { rolle: 'foto', name: 'Hochladen', seite: './', text: 'Für alle Gäste. Steckt im QR-Code.',
+      frage: 'Gedruckte QR-Codes gelten dann nicht mehr. Fortfahren?' },
+    { rolle: 'galerie', name: 'Galerie', seite: 'galerie.html', text: 'Für alle, die die Fotos sehen dürfen.' },
+    { rolle: 'diashow', name: 'Diashow', seite: 'diashow.html', text: 'Für den Beamer.' },
+    { rolle: 'pruefung', name: 'Prüfung', seite: 'pruefen.html', text: 'Für dich und deine Helfer. Damit lassen sich Fotos und Kommentare freigeben und ausblenden.' },
+  ];
+  const PRUEFTEXT = {
+    vorher: 'Fotos erscheinen erst in Diashow und Galerie, wenn jemand sie freigibt.',
+    nachher: 'Fotos erscheinen sofort, auch alle noch ungeprüften. Unpassende kannst du danach ausblenden.',
+    aus: 'Fotos erscheinen sofort. Ausblenden kannst du sie über den Link zur Prüfung trotzdem.',
+  };
+  const VORGABE = {
+    titel: '', untertitel: 'Teilt eure schönsten Momente mit uns!', hinweis: '', hintergrund: 'dunkel', akzent: '#f2c14e',
+    sekunden: 7, pruefung: 'vorher', kommentare: 'vorher', von: null, bis: null,
+  };
+  const TEXTE = ['titel', 'untertitel', 'hinweis', 'hintergrund', 'akzent', 'pruefung', 'kommentare'];
+  let events = [];
+  let event = null;
+  let geaendert = false;
+
+  /* datetime-local kennt keine Zeitzone, gemeint ist immer die Uhrzeit dieses Geräts. */
+  const inFeld = ms => ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
+  const ausFeld = wert => wert ? new Date(wert).getTime() : null;
+  const adresse = (link, e) => new URL(link.seite, location.href.split('#')[0]).href + '#' + e.schluessel[link.rolle];
+
+  function melde(text, gut) {
+    $('ergebnis').textContent = text;
+    $('ergebnis').classList.toggle('gut', Boolean(gut));
+  }
+
+  function zeigeAuswahl() {
+    $('auswahl').replaceChildren(...events.map(e => new Option(e.titel, e.id)));
+    if (!event) $('auswahl').prepend(new Option('Neues Event', ''));
+    $('auswahl').value = event ? event.id : '';
+  }
+
+  function oeffne(e) {
+    event = e;
+    geaendert = false;
+    const werte = e || VORGABE;
+    for (const id of TEXTE) $(id).value = werte[id];
+    $('sekunden').value = werte.sekunden;
+    $('von').value = inFeld(werte.von);
+    $('bis').value = inFeld(werte.bis);
+    for (const id of ['links', 'hochladen', 'gefahr']) $(id).hidden = !e;
+    $('speichern').textContent = e ? 'Speichern' : 'Event anlegen';
+    $('pruefungtext').textContent = PRUEFTEXT[werte.pruefung];
+    melde('');
+    $('meldung').textContent = e || events.length ? 'Lege Events an, stelle sie ein und verschicke die Links.' : 'Lege dein erstes Event an.';
+    zeigeAuswahl();
+    if (!e) return;
+    zeigeLinks();
+    zeigeStand();
+  }
+
+  function zeigeLinks() {
+    $('ordner').href = 'https://drive.google.com/drive/folders/' + event.ordner;
+    $('linkliste').replaceChildren(...LINKS.map(link => {
+      const kasten = document.createElement('div');
+      kasten.className = 'link';
+      const name = document.createElement('b');
+      name.textContent = link.name;
+      const text = document.createElement('p');
+      text.textContent = link.text;
+      const reihe = document.createElement('div');
+      reihe.className = 'reihe';
+      const url = adresse(link, event);
+      const kopieren = knopf('Link kopieren');
+      kopieren.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(url); kopieren.textContent = 'Kopiert'; }
+        catch (e) { prompt('Link zum Kopieren:', url); }
+        setTimeout(() => { kopieren.textContent = 'Link kopieren'; }, 2000);
+      });
+      const auf = verweis('Öffnen', url);
+      reihe.append(kopieren, auf);
+      if (link.rolle === 'foto') reihe.append(verweis('QR-Aushang drucken', url.replace('#', 'aushang.html#')));
+      const neu = knopf('Neuer Link');
+      mitBestaetigung(neu, link.frage || 'Der alte Link gilt dann nicht mehr. Fortfahren?', () =>
+        aendere({ aktion: 'eventLink', id: event.id, rolle: link.rolle }, `Neuer Link für „${link.name}“ erstellt.`));
+      reihe.append(neu);
+      kasten.append(name, text, reihe);
+      return kasten;
+    }));
+  }
+  function knopf(text) {
+    const k = document.createElement('button');
+    k.type = 'button';
+    k.className = 'klein';
+    k.textContent = text;
+    return k;
+  }
+  function verweis(text, url) {
+    const a = document.createElement('a');
+    a.className = 'klein';
+    a.textContent = text;
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    return a;
+  }
+
+  function zeigeStand() {
+    const spaeter = !event.offen && event.von && event.von > Date.now();
+    $('stand').textContent = event.offen
+      ? 'Gäste können gerade Fotos hochladen' + (event.bis ? `, noch bis ${uhrzeit(event.bis)} Uhr.` : '.')
+      : spaeter ? `Gäste können ab ${uhrzeit(event.von)} Uhr Fotos hochladen.` : 'Das Hochladen ist geschlossen.';
+    $('umschalten').textContent = event.offen ? 'Jetzt schließen' : 'Jetzt öffnen';
+  }
+
+  function ausFormular() {
+    const e = {};
+    for (const id of TEXTE) e[id] = $(id).value;
+    return { ...e, sekunden: Number($('sekunden').value), von: ausFeld($('von').value), bis: ausFeld($('bis').value) };
+  }
+
+  /* Schickt eine Änderung ab und zeigt danach, was der Server gespeichert hat. Ungespeicherte Eingaben bleiben stehen. */
+  async function aendere(anfrage, erfolg, allesNeu) {
+    melde('Wird gespeichert …', true);
+    $('inhalt').inert = true;
+    try {
+      const antwort = await server(anfrage);
+      const i = events.findIndex(e => e.id === antwort.event.id);
+      if (i < 0) events.unshift(antwort.event); else events[i] = antwort.event;
+      if (allesNeu) oeffne(antwort.event);
+      else { event = antwort.event; zeigeAuswahl(); zeigeLinks(); zeigeStand(); }
+      melde(erfolg, true);
+      return true;
+    } catch (e) {
+      melde(fehlertext(e));
+      return false;
+    } finally {
+      $('inhalt').inert = false;
+    }
+  }
+
+  $('formular').addEventListener('submit', async e => {
+    e.preventDefault();
+    const neu = !event;
+    await aendere(neu
+      ? { aktion: 'eventNeu', einstellungen: ausFormular() }
+      : { aktion: 'eventSpeichern', id: event.id, einstellungen: ausFormular() },
+    neu ? 'Event angelegt. Die Links stehen oben.' : 'Gespeichert. Offene Seiten übernehmen das innerhalb von etwa einer Minute.', true);
+    if (neu && event) scrollTo({ top: 0 });
+  });
+
+  $('umschalten').addEventListener('click', async () => {
+    /* Nur die Zeiten ändern, andere Eingaben im Formular bleiben ungespeichert. */
+    const jetzt = Date.now();
+    const zeiten = event.offen ? { von: event.von, bis: jetzt } : { von: null, bis: event.bis > jetzt ? event.bis : null };
+    if (zeiten.von && zeiten.von >= zeiten.bis) zeiten.von = null;
+    if (await aendere({ aktion: 'eventSpeichern', id: event.id, einstellungen: { ...event, ...zeiten } },
+      event.offen ? 'Hochladen geschlossen.' : 'Hochladen geöffnet.')) {
+      $('von').value = inFeld(event.von);
+      $('bis').value = inFeld(event.bis);
+    }
+  });
+
+  mitBestaetigung($('entfernen'), 'Wirklich entfernen?', async () => {
+    $('inhalt').inert = true;
+    try {
+      await server({ aktion: 'eventEntfernen', id: event.id });
+      events = events.filter(e => e.id !== event.id);
+      oeffne(events[0] || null);
+      melde('Event entfernt.', true);
+    } catch (e) {
+      melde(fehlertext(e));
+    } finally {
+      $('inhalt').inert = false;
+    }
+  });
+
+  $('formular').addEventListener('input', () => {
+    geaendert = true;
+    $('pruefungtext').textContent = PRUEFTEXT[$('pruefung').value];
+    melde('Noch nicht gespeichert.', true);
+  });
+  function wechsle(ziel) {
+    if (geaendert && !confirm('Deine Änderungen sind noch nicht gespeichert. Trotzdem wechseln?')) { zeigeAuswahl(); return; }
+    oeffne(ziel);
+  }
+  $('auswahl').addEventListener('change', () => wechsle(events.find(e => e.id === $('auswahl').value) || null));
+  $('neu').addEventListener('click', () => { wechsle(null); if (!event) $('titel').focus(); });
+  addEventListener('beforeunload', e => { if (geaendert) e.preventDefault(); });
+
+  (async () => {
+    if (!schluessel) { $('meldung').textContent = 'In diesem Link fehlt der geheime Schlüssel.'; return; }
+    for (;;) {
+      try { events = (await server({ aktion: 'events' })).events; break; } catch (e) {
+        if (keinZugriff(e)) { $('meldung').textContent = 'Dieser Link ist nicht gültig.'; return; }
+        $('meldung').textContent = 'Keine Verbindung. Neuer Versuch …';
+        await warte(5000);
+      }
+    }
+    $('inhalt').hidden = false;
+    oeffne(events[0] || null);
+  })();
+</script>
+</body>
+</html>

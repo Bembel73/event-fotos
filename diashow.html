@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Diashow</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="stylesheet" href="gemeinsam.css">
+<style>
+  body { height: 100vh; overflow: hidden; font: 2.2vh/1.35 system-ui, -apple-system, sans-serif; }
+  body.ruhe { cursor: none; }
+  .folie { position: fixed; inset: 0; z-index: 0; opacity: 0; transition: opacity 0s 1.2s; }
+  .folie.an { z-index: 1; opacity: 1; transition: opacity 1.2s; }
+  .folie img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .folie .unschaerfe { object-fit: cover; filter: blur(40px) brightness(.45); transform: scale(1.15); }
+  #name, #qr, #hinweis { z-index: 2; }
+  #name { position: fixed; left: 3vh; bottom: 3vh; padding: 1vh 2vh; border-radius: 1vh; background: var(--grund); font-size: 3vh; }
+  #name:empty { display: none; }
+  #qr { position: fixed; right: 3vh; bottom: 3vh; width: 17vh; padding: 1vh 1vh .6vh; border-radius: 1.2vh; background: #fff; color: #141a3a; text-align: center; font-weight: 600; font-size: 1.9vh; }
+  #qr svg { display: block; width: 100%; }
+  #qr[hidden] { display: none; }
+  #start { position: fixed; inset: 0 0 45vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  #start h1 { font: 400 9vh/1.1 Georgia, serif; margin: 0 0 1.5vh; }
+  #start p { font-size: 3.2vh; margin: 0; }
+  #start[hidden] { display: none; }
+  #hinweis { position: fixed; left: 50%; top: 3vh; transform: translateX(-50%); padding: 1vh 2vh; border-radius: 1vh; background: var(--grund); transition: opacity .5s; }
+  body.ruhe #hinweis { opacity: 0; }
+</style>
+</head>
+<body data-thema="dunkel" data-titel="Diashow">
+<div id="start"><h1 data-info="titel"></h1><p id="meldung">Fotos werden geladen …</p></div>
+<div class="folie"><img class="unschaerfe" alt=""><img alt=""></div>
+<div class="folie"><img class="unschaerfe" alt=""><img alt=""></div>
+<div id="name"></div>
+<div id="qr" hidden><div id="code"></div>Mach mit!</div>
+<div id="hinweis">Klick oder F: Vollbild · Leertaste: Pause · Pfeil rechts: weiter</div>
+<script src="gemeinsam.js"></script>
+<script src="qr.js"></script>
+<script>
+  let sekunden = 7;
+  const ABFRAGE_MS = 15000;
+  const SPEICHER = 60;
+
+  const folien = [...document.querySelectorAll('.folie')];
+  const bilder = new Map();
+  let fotos = new Map();
+  let neu = [];
+  let runde = [];
+  let aktuell = null;
+  let vorne = 0;
+  let pause = false;
+  let ueberspringen = null;
+  let beendet = false;
+  let qrFuer = '';
+
+  function melde(text) { $('meldung').textContent = text; }
+
+  function zeigeInfo(info) {
+    uebernehme(info);
+    sekunden = info.sekunden;
+    $('qr').hidden = !info.offen;
+    const ziel = new URL('./', location.href.split('#')[0]).href + '#' + info.fotoSchluessel;
+    if (ziel !== qrFuer) { qrFuer = ziel; $('code').innerHTML = qrSvg(ziel); }
+  }
+
+  async function abfragen() {
+    let erstes = true;
+    for (;;) {
+      try {
+        const daten = await server({ aktion: 'liste' });
+        zeigeInfo(daten.info);
+        const liste = new Map(daten.fotos.map(f => [f.id, f]));
+        if (!erstes) for (const id of liste.keys()) if (!fotos.has(id)) neu.push(id);
+        fotos = liste;
+        erstes = false;
+        for (const id of bilder.keys()) if (!fotos.has(id)) vergiss(id);
+        if (!fotos.size) { zeigeStart(); melde(daten.info.offen ? 'Scannt den QR-Code und macht das erste Foto!' : 'Hier sind noch keine Fotos.'); }
+        else if (aktuell && !fotos.has(aktuell) && ueberspringen) ueberspringen();
+      } catch (e) {
+        if (keinZugriff(e)) { beendet = true; fotos = new Map(); $('qr').hidden = true; zeigeStart(); melde('Dieser Diashow-Link ist nicht gültig.'); return; }
+        if (!fotos.size) melde('Keine Verbindung. Neuer Versuch …');
+      }
+      await warte(ABFRAGE_MS);
+    }
+  }
+
+  function naechstes() {
+    while (neu.length) { const id = neu.shift(); if (fotos.has(id)) return id; }
+    for (;;) {
+      if (!runde.length) {
+        runde = [...fotos.keys()];
+        for (let i = runde.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [runde[i], runde[j]] = [runde[j], runde[i]];
+        }
+        if (runde.length > 1 && runde[0] === aktuell) runde.push(runde.shift());
+      }
+      if (!runde.length) return null;
+      const id = runde.shift();
+      if (fotos.has(id)) return id;
+    }
+  }
+
+  function vergiss(id) { URL.revokeObjectURL(bilder.get(id)); bilder.delete(id); }
+
+  async function lade(id) {
+    if (bilder.has(id)) return bilder.get(id);
+    const { bild } = await server({ aktion: 'bild', id });
+    const bytes = Uint8Array.from(atob(bild.daten), z => z.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: bild.typ }));
+    bilder.set(id, url);
+    for (const alt of bilder.keys()) {
+      if (bilder.size <= SPEICHER) break;
+      if (alt !== id && alt !== aktuell) vergiss(alt);
+    }
+    return url;
+  }
+
+  function gastname(name) {
+    const treffer = /^[\d-]+_[\d-]+_(.+)_[^_]+\.\w+$/.exec(name);
+    return !treffer || treffer[1] === 'Gast' ? '' : treffer[1].replace(/_/g, ' ');
+  }
+
+  function zeigeStart() {
+    aktuell = null;
+    folien.forEach(f => f.classList.remove('an'));
+    $('name').textContent = '';
+    $('start').hidden = false;
+  }
+
+  async function zeige(id, url) {
+    const folie = folien[1 - vorne];
+    const teile = [...folie.querySelectorAll('img')];
+    teile.forEach(b => { b.src = url; });
+    await Promise.all(teile.map(b => b.decode()));
+    if (!fotos.has(id)) return false;
+    folien[vorne].classList.remove('an');
+    folie.classList.add('an');
+    vorne = 1 - vorne;
+    aktuell = id;
+    $('name').textContent = gastname(fotos.get(id).name);
+    $('start').hidden = true;
+    return true;
+  }
+
+  async function standzeit(beginn) {
+    let weiter = false;
+    ueberspringen = () => { weiter = true; };
+    while (!weiter) {
+      const dauer = (neu.length > 10 ? Math.min(4, sekunden) : sekunden) * 1000;
+      if (!pause && performance.now() - beginn >= dauer) break;
+      await warte(100);
+    }
+    ueberspringen = null;
+  }
+
+  async function abspielen() {
+    let beginn = -Infinity;
+    for (;;) {
+      const id = naechstes();
+      if (beendet) return;
+      if (!id) { await warte(500); continue; }
+      if (id === aktuell) { await warte(1000); continue; }
+      try {
+        const url = await lade(id);
+        await standzeit(beginn);
+        if (fotos.has(id) && await zeige(id, url)) beginn = performance.now();
+      } catch (e) {
+        console.warn('Foto übersprungen:', e.message);
+        await warte(2000);
+      }
+    }
+  }
+
+  let ruheUhr;
+  function bewegt() {
+    document.body.classList.remove('ruhe');
+    clearTimeout(ruheUhr);
+    ruheUhr = setTimeout(() => document.body.classList.add('ruhe'), 4000);
+  }
+  function vollbild() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => {});
+  }
+  async function wachbleiben() {
+    try { await navigator.wakeLock.request('screen'); } catch (e) {}
+  }
+  addEventListener('mousemove', bewegt);
+  addEventListener('click', () => { vollbild(); wachbleiben(); });
+  addEventListener('keydown', e => {
+    if (e.key === 'f') vollbild();
+    if (e.key === ' ') { e.preventDefault(); pause = !pause; }
+    if (e.key === 'ArrowRight' && ueberspringen) ueberspringen();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wachbleiben(); });
+
+  bewegt();
+  wachbleiben();
+  gestalteAusSpeicher();
+  if (schluessel) { abfragen(); abspielen(); }
+  else melde('In diesem Link fehlt der geheime Schlüssel.');
+</script>
+</body>
+</html>
