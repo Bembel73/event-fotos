@@ -97,10 +97,11 @@ function uebernehme(info) {
 /* ---- Fotos ---- */
 function beschreibe(foto) {
   const teile = /^(\d+)-(\d+)-(\d+)_(\d+)-(\d+)-\d+_(.+)_[^_]+\.\w+$/.exec(foto.name);
-  if (!teile) return t('Foto');
+  const art = foto.video ? 'Video' : 'Foto';
+  if (!teile) return t(art);
   const [, , monat, tag, stunde, minute, name] = teile;
   /* Die Sonderzeichen trennen die Schreibrichtung des Namens vom übrigen Satz. */
-  const wer = name === 'Gast' ? t('Foto') : t('Foto von {gast}', { gast: '\u2068' + name.replace(/_/g, ' ') + '\u2069' });
+  const wer = name === 'Gast' ? t(art) : t(art + ' von {gast}', { gast: '\u2068' + name.replace(/_/g, ' ') + '\u2069' });
   return t('{foto}, {datum} um {zeit} Uhr', { foto: wer, datum: `${Number(tag)}.${Number(monat)}.`, zeit: `${stunde}:${minute}` });
 }
 const uhrzeit = ms => new Date(ms).toLocaleString(sprache === 'he' ? 'he-IL' : 'de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -191,7 +192,7 @@ function zeichneGitter(gitter, kacheln, fotos, antippen, schild = () => '') {
       vorschau.beobachte(k);
     }
     if (gitter.children[i] !== k) gitter.insertBefore(k, gitter.children[i] || null);
-    k.lastElementChild.textContent = schild(foto);
+    k.lastElementChild.textContent = [foto.video && '▶', schild(foto)].filter(Boolean).join(' ');
     k.setAttribute('aria-label', beschreibe(foto));
   });
 }

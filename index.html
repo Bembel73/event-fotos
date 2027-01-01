@@ -9,7 +9,7 @@
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
-<link rel="stylesheet" href="gemeinsam.css?v=3533851c">
+<link rel="stylesheet" href="gemeinsam.css?v=74e035e0">
 <style>
   main { max-width: 480px; margin: 0 auto; padding: 44px 20px 290px; }
   h1, .unter, .feld, #status, #zu, .notiz { text-shadow: 0 0 6px var(--grund), 0 0 3px var(--grund); }
@@ -25,8 +25,9 @@
   #status { min-height: 50px; margin: 16px 0; text-align: center; }
   #liste { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .bild { position: relative; aspect-ratio: 1; border: 0; padding: 0; border-radius: 8px; overflow: hidden; background: var(--kachel); }
-  .bild img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .5; }
-  .bild.fertig img { opacity: 1; }
+  .bild img, .bild video { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .5; }
+  .bild.fertig img, .bild.fertig video { opacity: 1; }
+  .bild.video::before { content: '▶'; position: absolute; z-index: 1; left: 50%; top: 42%; transform: translate(-50%, -50%); color: #fff; font-size: 26px; text-shadow: 0 0 6px #000; }
   .bild span { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px; font-size: 13px; background: #0b1030; color: #fff; text-align: center; }
   .bild.fertig span { background: var(--akzent); color: var(--akzenttext); }
   .bild.fehler { margin: 0; }
@@ -45,6 +46,10 @@
 
     <input type="file" id="kamera" accept="image/*" capture="environment">
     <label class="knopf haupt" for="kamera" data-t>Foto aufnehmen</label>
+    <div id="mitvideo" hidden>
+      <input type="file" id="video" accept="video/*" capture="environment">
+      <label class="knopf" for="video" data-t>Video aufnehmen (bis 1 Minute)</label>
+    </div>
     <input type="file" id="galerie" accept="image/*" multiple>
     <label class="knopf" for="galerie" data-t>Aus Galerie auswählen</label>
     <p class="notiz" id="pruefhinweis" data-t hidden>Dein Foto erscheint, sobald es freigegeben ist.</p>
@@ -54,10 +59,14 @@
   <p id="status" role="status"></p>
   <div id="liste"></div>
 </main>
-<script src="sprachen.js?v=3533851c"></script>
-<script src="gemeinsam.js?v=3533851c"></script>
+<script src="sprachen.js?v=74e035e0"></script>
+<script src="gemeinsam.js?v=74e035e0"></script>
 <script>
   const MAX_BYTES = 25 * 1024 * 1024;
+  const MAX_VIDEO_BYTES = 600 * 1024 * 1024;
+  /* Angekündigt ist 1 Minute. Ein paar Sekunden mehr sollen kein Video verloren gehen lassen. */
+  const MAX_VIDEO_S = 90;
+  const VIDEOTYPEN = { mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/x-m4v', '3gp': 'video/3gpp', webm: 'video/webm' };
   const GLEICHZEITIG = 3;
   const fotos = [];
   let aktiv = 0;
@@ -65,7 +74,7 @@
   $('gast').value = merken.lies('gast') || '';
   $('gast').addEventListener('change', () => merken.setze('gast', $('gast').value));
 
-  for (const id of ['kamera', 'galerie']) {
+  for (const id of ['kamera', 'video', 'galerie']) {
     $(id).addEventListener('change', e => {
       for (const datei of e.target.files) hinzufuegen(datei);
       e.target.value = '';
@@ -76,23 +85,23 @@
   function typVon(datei) {
     if (datei.type) return datei.type === 'image/jpg' ? 'image/jpeg' : datei.type;
     const endung = datei.name.split('.').pop().toLowerCase();
-    return 'image/' + (endung === 'jpg' ? 'jpeg' : endung);
+    return VIDEOTYPEN[endung] || 'image/' + (endung === 'jpg' ? 'jpeg' : endung);
   }
 
   function hinzufuegen(datei) {
     const el = document.createElement('button');
     el.type = 'button';
-    const img = document.createElement('img');
-    img.alt = '';
-    img.onerror = () => img.remove();
-    img.src = URL.createObjectURL(datei);
+    const video = typVon(datei).startsWith('video/');
+    const bild = document.createElement(video ? 'video' : 'img');
+    bild.onerror = () => bild.remove();
+    if (video) { bild.muted = bild.playsInline = true; bild.preload = 'metadata'; } else bild.alt = '';
     const text = document.createElement('span');
-    el.append(img, text);
+    el.append(bild, text);
     $('liste').prepend(el);
 
     const id = Array.from(crypto.getRandomValues(new Uint8Array(10)),
       b => b.toString(16).padStart(2, '0')).join('');
-    const foto = { id, datei, el, text, gast: $('gast').value, versuche: 0 };
+    const foto = { id, datei, el, text, video, gast: $('gast').value, versuche: 0, angekommen: 0 };
     el.addEventListener('click', () => {
       if (foto.zustand !== 'fehler' || foto.endgueltig) return;
       foto.versuche = 0;
@@ -100,32 +109,80 @@
       weiter();
     });
     fotos.push(foto);
-    if (datei.size > MAX_BYTES) {
+    const laenge = video ? laengeVon(bild) : null;
+    /* #t zeigt beim Video ein Bild vom Anfang statt einer schwarzen Fläche. */
+    bild.src = URL.createObjectURL(datei) + (video ? '#t=0.1' : '');
+    if (datei.size > (video ? MAX_VIDEO_BYTES : MAX_BYTES)) {
       foto.endgueltig = true;
       setze(foto, 'fehler', 'Zu groß');
+    } else if (video) {
+      setze(foto, 'prueft', 'Wartet');
+      laenge.then(s => {
+        foto.endgueltig = s > MAX_VIDEO_S;
+        if (foto.endgueltig) setze(foto, 'fehler', 'Über 1 Minute');
+        else setze(foto, 'wartet', 'Wartet');
+        weiter();
+      });
     } else {
       setze(foto, 'wartet', 'Wartet');
     }
   }
 
+  /* Länge in Sekunden. 0, wenn das Handy sie nicht verrät. Dann zählt nur die Größe. */
+  const laengeVon = video => Promise.race([
+    new Promise(ok => {
+      video.addEventListener('loadedmetadata', () => ok(Number.isFinite(video.duration) ? video.duration : 0));
+      video.addEventListener('error', () => ok(0));
+    }),
+    warte(5000).then(() => 0),
+  ]);
+
   function setze(foto, zustand, text) {
     foto.zustand = zustand;
-    foto.el.className = 'bild ' + zustand;
+    foto.el.className = 'bild ' + zustand + (foto.video ? ' video' : '');
     foto.text.textContent = t(text);
     const zahl = z => fotos.filter(f => f.zustand === z).length;
-    const offen = zahl('wartet') + zahl('laedt');
+    const offen = fotos.filter(unterwegs).length;
     const fertig = zahl('fertig');
     const fehler = zahl('fehler');
     $('status').textContent = offen
       ? t('{fertig} von {alle} hochgeladen. Bitte die Seite offen lassen.', { fertig, alle: fotos.length })
       : fehler
-        ? t('{fertig} hochgeladen, {fehler} fehlgeschlagen. Zum Wiederholen auf das Foto tippen.', { fertig, fehler })
+        ? fotos.some(f => f.zustand === 'fehler' && !f.endgueltig)
+          ? t('{fertig} hochgeladen, {fehler} fehlgeschlagen. Zum Wiederholen auf das Bild tippen.', { fertig, fehler })
+          : t('{fertig} hochgeladen, {fehler} nicht möglich.', { fertig, fehler })
+        : fotos.some(f => f.video) ? t('Danke! Alles ist angekommen.')
         : fertig === 1 ? t('Danke! Dein Foto ist angekommen.') : t('Danke! Alle {fertig} Fotos sind angekommen.', { fertig });
+    wachhalten();
+  }
+  const unterwegs = f => ['prueft', 'wartet', 'laedt'].includes(f.zustand);
+
+  /* Geht der Bildschirm aus, hält das Handy den Upload an. Deshalb bleibt er so lange an. */
+  let sperre = null;
+  async function wachhalten() {
+    const noetig = fotos.some(unterwegs);
+    if (noetig && !sperre && !document.hidden) {
+      sperre = {};
+      try {
+        sperre = await navigator.wakeLock.request('screen');
+        sperre.addEventListener('release', () => { sperre = null; });
+        if (!fotos.some(unterwegs)) sperre.release();
+      } catch (e) { sperre = null; }
+    } else if (!noetig && sperre && sperre.release) {
+      sperre.release();
+    }
+  }
+  document.addEventListener('visibilitychange', wachhalten);
+
+  /* Fotos zuerst und immer nur ein Video auf einmal, damit ein langes Video nichts aufhält. */
+  function naechstes() {
+    const bereit = fotos.filter(f => f.zustand === 'wartet');
+    return bereit.find(f => !f.video) || (fotos.some(f => f.video && f.zustand === 'laedt') ? null : bereit[0]);
   }
 
   function weiter() {
     while (aktiv < GLEICHZEITIG) {
-      const foto = fotos.find(f => f.zustand === 'wartet');
+      const foto = naechstes();
       if (!foto) return;
       aktiv++;
       setze(foto, 'laedt', 'Lädt …');
@@ -133,6 +190,7 @@
         .then(() => setze(foto, 'fertig', 'Fertig'))
         .catch(async e => {
           if (e.endgueltig) {
+            foto.endgueltig = true;
             setze(foto, 'fehler', 'Nicht möglich');
             $('status').textContent = fehlertext(e);
             ladeInfo().catch(() => {});
@@ -180,6 +238,8 @@
       if (stand.status === 308) {
         const bereich = /bytes=0-(\d+)/.exec(stand.getResponseHeader('Range') || '');
         ab = bereich ? Number(bereich[1]) + 1 : 0;
+        /* Solange etwas ankommt, darf es beliebig oft abbrechen. */
+        if (ab > foto.angekommen) { foto.angekommen = ab; foto.versuche = 0; }
       } else {
         foto.adresse = null;
       }
@@ -198,7 +258,13 @@
   }
 
   /* ---- Event ---- */
+  function zeigeVideos(info) {
+    const an = info.videos === 'an';
+    $('mitvideo').hidden = !an;
+    $('galerie').accept = an ? 'image/*,video/*' : 'image/*';
+  }
   function zeigeInfo(info) {
+    zeigeVideos(info);
     $('hinweis').hidden = !info.hinweis;
     $('knoepfe').hidden = !info.offen;
     $('zu').hidden = info.offen;
@@ -222,7 +288,7 @@
     const bekannt = gestalteAusSpeicher();
     if (!schluessel) { ungueltig('Bitte scanne den QR-Code noch einmal.'); return; }
     /* Die Knöpfe sind sofort da. Ob das Hochladen offen ist, prüft der Server bei jedem Foto. */
-    if (bekannt) { $('hinweis').hidden = !bekannt.hinweis; $('pruefhinweis').hidden = bekannt.pruefung !== 'vorher'; }
+    if (bekannt) { zeigeVideos(bekannt); $('hinweis').hidden = !bekannt.hinweis; $('pruefhinweis').hidden = bekannt.pruefung !== 'vorher'; }
     let geladen = false;
     for (;;) {
       try {

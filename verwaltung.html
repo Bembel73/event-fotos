@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Verwaltung – Event-Fotos</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="gemeinsam.css?v=3533851c">
+<link rel="stylesheet" href="gemeinsam.css?v=74e035e0">
 <style>
   main { max-width: 680px; margin: 0 auto; padding: 32px 20px 80px; }
   h2 { font: 400 25px/1.2 Georgia, serif; margin: 40px 0 14px; }
@@ -77,6 +77,15 @@
       </div>
       <p class="feld notiz">Leer lassen heißt: ohne Grenze.</p>
 
+      <div class="feld">
+        <label for="videos">Videos</label>
+        <select id="videos">
+          <option value="an">Erlaubt, bis etwa 1 Minute</option>
+          <option value="aus">Nur Fotos</option>
+        </select>
+        <small>Videos landen in voller Qualität in deinem Google Drive und brauchen dort viel Platz: etwa 100 bis 400 MB pro Minute. Galerie, Diashow und Prüfung zeigen nur ein Standbild.</small>
+      </div>
+
       <h2>Prüfung</h2>
       <div class="feld">
         <label for="pruefung">Fotos</label>
@@ -125,7 +134,7 @@
   </div>
 </main>
 
-<script src="gemeinsam.js?v=3533851c"></script>
+<script src="gemeinsam.js?v=74e035e0"></script>
 <script>
   const LINKS = [
     { rolle: 'foto', name: 'Hochladen', seite: './', text: 'Für alle Gäste. Steckt im QR-Code.',
@@ -142,9 +151,9 @@
   const UNTERTITEL = { de: 'Teilt eure schönsten Momente mit uns!', he: 'שתפו אותנו ברגעים היפים שלכם!' };
   const VORGABE = {
     sprache: 'de', titel: '', untertitel: UNTERTITEL.de, hinweis: '', hintergrund: 'dunkel', akzent: '#f2c14e',
-    sekunden: 7, pruefung: 'vorher', kommentare: 'vorher', von: null, bis: null,
+    sekunden: 7, pruefung: 'vorher', kommentare: 'vorher', videos: 'an', von: null, bis: null,
   };
-  const TEXTE = ['sprache', 'titel', 'untertitel', 'hinweis', 'hintergrund', 'akzent', 'pruefung', 'kommentare'];
+  const TEXTE = ['sprache', 'titel', 'untertitel', 'hinweis', 'hintergrund', 'akzent', 'pruefung', 'kommentare', 'videos'];
   let events = [];
   let event = null;
   let geaendert = false;
@@ -170,7 +179,7 @@
     event = e;
     geaendert = false;
     const werte = e || VORGABE;
-    for (const id of TEXTE) $(id).value = werte[id];
+    for (const id of TEXTE) $(id).value = werte[id] || VORGABE[id];
     $('sekunden').value = werte.sekunden;
     $('von').value = inFeld(werte.von);
     $('bis').value = inFeld(werte.bis);

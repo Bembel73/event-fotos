@@ -8,7 +8,7 @@
 <title>Galerie</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://script.google.com">
-<link rel="stylesheet" href="gemeinsam.css?v=3533851c">
+<link rel="stylesheet" href="gemeinsam.css?v=74e035e0">
 <style>
   header { padding: 40px 20px 24px; text-align: center; text-shadow: 0 0 6px var(--grund), 0 0 3px var(--grund); }
   h1 { min-height: 41px; }
@@ -63,8 +63,8 @@
   </div>
 </dialog>
 
-<script src="sprachen.js?v=3533851c"></script>
-<script src="gemeinsam.js?v=3533851c"></script>
+<script src="sprachen.js?v=74e035e0"></script>
+<script src="gemeinsam.js?v=74e035e0"></script>
 <script>
   const ABFRAGE_MS = 60000;
 
@@ -73,6 +73,8 @@
   let fotos = [];
   let kommentare = {};
   let offen = null;
+
+  const STANDBILD = 'Videos sind hier nur als Standbild zu sehen.';
 
   /* ---- Übersicht ---- */
   async function aktualisieren() {
@@ -92,7 +94,7 @@
       return anzahl ? '💬 ' + anzahl : '';
     });
     $('meldung').textContent = fotos.length
-      ? (fotos.length === 1 ? t('1 Foto.') : t('{n} Fotos.', { n: fotos.length })) + ' '
+      ? (fotos.some(f => f.video) ? t('Fotos und Videos: {n}.', { n: fotos.length }) : fotos.length === 1 ? t('1 Foto.') : t('{n} Fotos.', { n: fotos.length })) + ' '
         + t(mitKommentaren ? 'Tippt auf ein Bild, um es groß zu sehen und zu kommentieren.' : 'Tippt auf ein Bild, um es groß zu sehen.')
       : t('Hier sind noch keine Fotos.');
   }
@@ -104,7 +106,7 @@
     const foto = fotos.find(f => f.id === id);
     $('gross').src = kleine.get(id) || 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
     $('gross').alt = beschreibe(foto);
-    $('von').textContent = beschreibe(foto);
+    $('von').textContent = beschreibe(foto) + (foto.video ? '. ' + t(STANDBILD) : '');
     $('text').value = entwuerfe.get(id) || '';
     $('fehler').textContent = '';
     zeigeKommentare();
