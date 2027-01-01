@@ -222,9 +222,12 @@
     /* Die Knöpfe sind sofort da. Ob das Hochladen offen ist, prüft der Server bei jedem Foto. */
     const bekannt = gestalteAusSpeicher();
     if (bekannt) { $('hinweis').hidden = !bekannt.hinweis; $('pruefhinweis').hidden = bekannt.pruefung !== 'vorher'; }
+    let geladen = false;
     for (;;) {
       try {
-        if (!document.hidden) await ladeInfo();
+        /* Das erste Mal immer laden, auch in einem Hintergrund-Tab. Danach nur, wenn jemand hinsieht. */
+        if (!document.hidden || !geladen) await ladeInfo();
+        geladen = true;
         await warte(60000);
       } catch (e) {
         if (keinZugriff(e)) { ungueltig('Dieser Link ist nicht mehr gültig.'); return; }

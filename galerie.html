@@ -200,7 +200,8 @@
     gestalteAusSpeicher();
     for (;;) {
       try {
-        if (!document.hidden) await aktualisieren();
+        /* Das erste Mal immer laden, auch in einem Hintergrund-Tab. Danach nur, wenn jemand hinsieht. */
+        if (!document.hidden || !fotos.length) await aktualisieren();
         await warte(ABFRAGE_MS);
       } catch (e) {
         if (keinZugriff(e)) { schliessen(); $('gitter').hidden = true; $('meldung').textContent = 'Dieser Link ist nicht gültig.'; return; }
