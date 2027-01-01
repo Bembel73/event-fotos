@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Verwaltung – Event-Fotos</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="gemeinsam.css?v=74e035e0">
+<link rel="stylesheet" href="gemeinsam.css?v=97480264">
 <style>
   main { max-width: 680px; margin: 0 auto; padding: 32px 20px 80px; }
   h2 { font: 400 25px/1.2 Georgia, serif; margin: 40px 0 14px; }
@@ -83,7 +83,7 @@
           <option value="an">Erlaubt, bis etwa 1 Minute</option>
           <option value="aus">Nur Fotos</option>
         </select>
-        <small>Videos landen in voller Qualität in deinem Google Drive und brauchen dort viel Platz: etwa 100 bis 400 MB pro Minute. Galerie, Diashow und Prüfung zeigen nur ein Standbild.</small>
+        <small>Videos landen in voller Qualität in deinem Google Drive und brauchen dort viel Platz: etwa 100 bis 400 MB pro Minute. <span id="filmtext"></span></small>
       </div>
 
       <h2>Prüfung</h2>
@@ -134,7 +134,7 @@
   </div>
 </main>
 
-<script src="gemeinsam.js?v=74e035e0"></script>
+<script src="gemeinsam.js?v=97480264"></script>
 <script>
   const LINKS = [
     { rolle: 'foto', name: 'Hochladen', seite: './', text: 'Für alle Gäste. Steckt im QR-Code.',
@@ -186,6 +186,7 @@
     for (const id of ['links', 'hochladen', 'gefahr']) $(id).hidden = !e;
     $('speichern').textContent = e ? 'Speichern' : 'Event anlegen';
     $('pruefungtext').textContent = PRUEFTEXT[werte.pruefung];
+    $('filmtext').textContent = e ? e.filme ? 'Gäste können sie in der Galerie ansehen, die Diashow spielt sie ohne Ton ab.' : 'Galerie, Diashow und Prüfung zeigen nur ein Standbild.' : '';
     melde('');
     $('meldung').textContent = e || events.length ? 'Lege Events an, stelle sie ein und verschicke die Links.' : 'Lege dein erstes Event an.';
     zeigeAuswahl();

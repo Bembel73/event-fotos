@@ -83,6 +83,7 @@ const UEBERSETZUNG = {
     'Das Foto ist leer oder zu groß.': 'התמונה ריקה או גדולה מדי.',
     'Der Upload konnte nicht gestartet werden.': 'לא ניתן להתחיל את ההעלאה.',
     'Dieses Foto gibt es nicht mehr.': 'התמונה הזאת כבר לא קיימת.',
+    'Dieses Video lässt sich hier nicht abspielen.': 'לא ניתן להפעיל כאן את הסרטון הזה.',
     'Das Foto konnte nicht geladen werden.': 'לא ניתן לטעון את התמונה.',
     'Kommentare sind ausgeschaltet.': 'התגובות כבויות.',
     'Der Kommentar ist leer.': 'התגובה ריקה.',

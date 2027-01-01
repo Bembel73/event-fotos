@@ -8,7 +8,7 @@
 <title>Prüfung</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://script.google.com">
-<link rel="stylesheet" href="gemeinsam.css?v=74e035e0">
+<link rel="stylesheet" href="gemeinsam.css?v=97480264">
 <style>
   body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
   nav { display: grid; grid-template-columns: repeat(4, 1fr); flex: none; background: var(--flaeche); }
@@ -22,7 +22,7 @@
   section { flex: 1; min-height: 0; }
   #einzeln { display: flex; flex-direction: column; }
   #buehne { position: relative; flex: 1; min-height: 0; background: #08090c; }
-  #gross { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #gross, #film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   #zurueck { top: 10px; left: 10px; }
   #fuss { flex: none; max-width: 640px; width: 100%; margin: 0 auto; padding: 10px 14px 16px; }
   #von { margin: 0 0 10px; text-align: center; color: var(--leise); font-size: 15px; }
@@ -56,6 +56,7 @@
 <section id="einzeln" hidden>
   <div id="buehne">
     <img id="gross" alt="">
+    <video id="film" controls playsinline preload="metadata" hidden></video>
     <button type="button" class="rund" id="zurueck" aria-label="Zurück zur Übersicht">×</button>
   </div>
   <div id="fuss">
@@ -71,7 +72,7 @@
 <section id="uebersicht" class="rollen" hidden><div class="gitter" id="gitter"></div></section>
 <section id="kommentare" class="rollen" hidden><ul></ul></section>
 
-<script src="gemeinsam.js?v=74e035e0"></script>
+<script src="gemeinsam.js?v=97480264"></script>
 <script>
   const ABFRAGE_MS = 8000;
   const VORAUS = 3;
@@ -121,7 +122,7 @@
       weg: 'Kein Foto ist ausgeblendet.',
     }[reiter];
 
-    if (foto) zeigeFoto(foto, neue); else gezeigtesFoto = null;
+    if (foto) zeigeFoto(foto, neue); else { gezeigtesFoto = null; zeigeFilm(null); }
     if (reiter === 'gezeigt' || reiter === 'weg') zeichneGitter($('gitter'), kacheln, [...liste].reverse(), id => { angetippt = id; zeichne(); });
     if (reiter === 'kommentare') zeichneKommentare();
     /* Im leeren Zustand soll ein Irrtum beim letzten Foto auch noch zurücknehmbar sein. */
@@ -132,13 +133,14 @@
 
   function zeigeFoto(foto, neue) {
     $('zurueck').hidden = reiter === 'neu';
-    $('von').textContent = beschreibe(foto) + (foto.video ? '. Gäste sehen nur dieses Standbild.' : '');
+    $('von').textContent = beschreibe(foto) + (foto.video ? info.filme ? '. Bitte vor dem Freigeben ansehen.' : '. Gäste sehen nur dieses Standbild.' : '');
     $('nein').hidden = status(foto) === 'weg';
     $('ja').hidden = status(foto) === 'frei';
     $('ja').textContent = status(foto) === 'weg' ? 'Wieder zeigen' : info.pruefung === 'vorher' ? 'Freigeben' : 'In Ordnung';
     if (gezeigtesFoto === foto.id) return;
     gezeigtesFoto = foto.id;
     $('gross').alt = beschreibe(foto);
+    zeigeFilm(foto);
     $('gross').src = kleine.get(foto.id) || 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
     /* Erst entscheiden lassen, wenn das Foto wirklich zu sehen ist. Ein Doppeltipp darf nicht schon das nächste treffen. */
     $('ja').disabled = $('nein').disabled = true;
@@ -149,6 +151,7 @@
     ladeGross(foto.id).then(async url => {
       if (gezeigtesFoto !== foto.id) return;
       $('gross').src = url;
+      if (!$('film').hidden) $('film').poster = url;
       try { await $('gross').decode(); } catch (e) {}
       freischalten();
       if (reiter === 'neu') neue.slice(1, 1 + VORAUS).forEach(f => ladeGross(f.id).catch(() => {}));
@@ -158,6 +161,21 @@
       $('nein').disabled = false;
       melde('Das Foto konnte nicht geladen werden. ' + fehlertext(e), true);
       setTimeout(() => { if (gezeigtesFoto === foto.id) { gezeigtesFoto = null; zeichne(); } }, 5000);
+    });
+  }
+
+  function zeigeFilm(foto) {
+    const film = $('film');
+    if (film.hidden && !foto) return;
+    stoppeFilm(film);
+    const an = Boolean(foto && foto.video && info.filme);
+    film.hidden = !an;
+    $('gross').hidden = an;
+    if (!an) return;
+    film.poster = kleine.get(foto.id) || '';
+    ladeFilm(film, foto.id, () => {
+      zeigeFilm(null);
+      melde('Dieses Video lässt sich hier nicht abspielen. Sieh es dir vor dem Freigeben in Google Drive an.', true);
     });
   }
 

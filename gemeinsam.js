@@ -127,6 +127,40 @@ function vergissGross(id) {
   if (versprechen) versprechen.then(url => setTimeout(() => URL.revokeObjectURL(url), 60000), () => {});
 }
 
+/* ---- Videos abspielen ---- */
+/** Lädt ein Video in ein <video>. Ist die Adresse abgelaufen, holt es eine neue und macht an derselben Stelle weiter. */
+function ladeFilm(film, id, misslungen) {
+  let versuche = 0;
+  film.dataset.film = id;
+  const aktuell = () => film.dataset.film === id;
+  const hole = async () => {
+    try {
+      const { adresse } = await server({ aktion: 'video', id });
+      if (aktuell()) film.src = adresse;
+    } catch (e) { if (aktuell()) misslungen(); }
+  };
+  film.onplaying = () => { versuche = 0; };
+  film.onerror = async () => {
+    if (!aktuell()) return;
+    if (++versuche > 1) { misslungen(); return; }
+    const stelle = film.currentTime;
+    const lief = !film.paused;
+    await hole();
+    if (!aktuell()) return;
+    film.currentTime = stelle;
+    if (lief) film.play().catch(() => {});
+  };
+  hole();
+}
+function stoppeFilm(film) {
+  delete film.dataset.film;
+  film.onerror = film.onplaying = null;
+  film.pause();
+  film.removeAttribute('src');
+  film.removeAttribute('poster');
+  film.load();
+}
+
 /* Kleine Bilder: erst laden, wenn die Kachel gleich sichtbar wird, immer mehrere auf einmal. */
 const kleine = new Map();
 const vorschau = (() => {
